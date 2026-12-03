@@ -1,30 +1,44 @@
 "use server";
-
 import { redirect } from "next/navigation";
-import { API_URL } from "@/lib/api";
+import { apiUrl } from "@/lib/dal";
+import { safeNext } from "@/lib/catalog";
 import { saveToken } from "@/lib/session";
 
-export type LoginState = { error: string; email: string } | undefined;
-
-export async function login(_: LoginState, form: FormData): Promise<LoginState> {
-  const email = String(form.get("email") ?? "").trim();
-  const password = String(form.get("password") ?? "");
-  if (!email || !password) return { email, error: "Enter your email and password" };
-
-  let response: Response;
+export async function authenticate(
+  register: boolean,
+  next: string,
+  _: string,
+  form: FormData,
+) {
+  const email = String(form.get("email") || "");
+  const password = String(form.get("password") || "");
+  const name = String(form.get("name") || "");
+  let response;
   try {
-    response = await fetch(`${API_URL}/auth/login`, {
-      method: "POST",
-      body: new URLSearchParams({ username: email, password }),
-      cache: "no-store",
-    });
+    response = await fetch(
+      apiUrl + (register ? "/auth/register" : "/auth/login"),
+      {
+        method: "POST",
+        cache: "no-store",
+        headers: register ? { "Content-Type": "application/json" } : {},
+        body: register
+          ? JSON.stringify({ email, password, name })
+          : new URLSearchParams({ username: email, password }),
+      },
+    );
   } catch {
-    return { email, error: "The API is unavailable. Try again." };
+    return "Сервис входа временно недоступен";
   }
-  if (response.status === 401) return { email, error: "Invalid email or password" };
-  if (!response.ok) return { email, error: "Could not sign in. Try again." };
-
-  const { access_token } = await response.json();
-  await saveToken(access_token);
-  redirect("/account");
+  if (!response.ok) {
+    const problem = await response.json();
+    return (problem.errors
+      ?.map(
+        (e: { field: string; message: string }) => e.field + " — " + e.message,
+      )
+      .join(", ") ||
+      problem.detail ||
+      "Ошибка входа") as string;
+  }
+  await saveToken((await response.json()).access_token);
+  redirect(safeNext(next));
 }

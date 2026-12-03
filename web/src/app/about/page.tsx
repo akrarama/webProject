@@ -1,12 +1,13 @@
-export default function AboutPage() {
+import Link from "next/link";
+export default function About() {
   return (
-    <section className="max-w-2xl mx-auto">
-      <h1 className="text-3xl font-bold tracking-tight text-slate-900">About</h1>
-      <p className="text-lg text-slate-600 mt-4 leading-relaxed">
-        This catalog is a semester project for the Advanced Web Technologies
-        course. It demonstrates routing, Server and Client Components, and
-        basic TypeScript types in Next.js.
+    <section className="panel">
+      <h1>О проекте</h1>
+      <p>
+        Учебный каталог по продвинутым веб-технологиям. Здесь можно выбрать
+        видеокурс и отслеживать пройденные уроки.
       </p>
+      <Link href="/courses">Посмотреть курсы</Link>
     </section>
   );
 }

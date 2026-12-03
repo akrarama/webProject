@@ -1,22 +1,25 @@
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
 import { verifySession } from "@/lib/dal";
 import { logout } from "./actions";
-
-export default async function AccountPage() {
+export default async function Account({
+  searchParams,
+}: {
+  searchParams: Promise<{ denied?: string }>;
+}) {
   const user = await verifySession();
-
   return (
-    <section className="mx-auto max-w-sm">
-      <h1 className="text-3xl font-bold">Account</h1>
-      <dl className="my-6 space-y-3">
-        <div><dt className="font-medium">Email</dt><dd>{user.email}</dd></div>
-        <div><dt className="font-medium">Role</dt><dd>{user.role}</dd></div>
-        {user.studentId !== null && (
-          <div><dt className="font-medium">Student ID</dt><dd>{user.studentId}</dd></div>
-        )}
-      </dl>
+    <section className="panel narrow">
+      <h1>Аккаунт</h1>
+      <p>{user.email}</p>
+      <p>{user.role === "admin" ? "Администратор" : "Студент"}</p>
+      {(await searchParams).denied && (
+        <p role="alert">Требуются права администратора.</p>
+      )}
+      {user.role === "admin" && (
+        <Link href="/admin/courses">Управление курсами</Link>
+      )}
       <form action={logout}>
-        <Button type="submit" variant="outline">Log out</Button>
+        <button>Выйти</button>
       </form>
     </section>
   );

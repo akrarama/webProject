@@ -1,0 +1,59 @@
+services:
+  db:
+    image: postgres:18-bookworm
+    environment:
+      POSTGRES_USER: catalog
+      POSTGRES_DB: catalog
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      ENV: ${ENV:?}
+      GENERATE_LOCAL_SECRETS: ${GENERATE_LOCAL_SECRETS:-0}
+    entrypoint: [sh, /init/catalog.sh]
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - credentials:/run/catalog
+      - ./docker/db-start.sh:/init/catalog.sh:ro
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U catalog -d catalog]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  api:
+    build: ./api
+    env_file: .env
+    ports: ["8000:8000"]
+    volumes:
+      - videos:${VIDEO_DIR:-/data/videos}
+      - credentials:/run/catalog:ro
+      - signing:/data/private
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+  web:
+    build:
+      context: ./web
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?}
+        NEXT_PUBLIC_WS_URL: ${NEXT_PUBLIC_WS_URL:?}
+    environment:
+      API_URL: ${API_URL:?}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:?}
+      MAX_VIDEO_MB: ${MAX_VIDEO_MB:-50}
+      ACCESS_TOKEN_MINUTES: ${ACCESS_TOKEN_MINUTES:-15}
+      ENV: ${ENV:?}
+    ports: ["3000:3000"]
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 40
+volumes:
+  pgdata:
+  videos:
+  signing:
+  credentials:

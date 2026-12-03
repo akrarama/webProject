@@ -1,6 +1,20 @@
 from datetime import datetime
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from email_validator import validate_email
+from pydantic import AfterValidator
+
+
+def normalize_email(value: str) -> str:
+    return validate_email(
+        value, check_deliverability=False, test_environment=True
+    ).normalized.lower()
+
+
+Email = Annotated[str, AfterValidator(normalize_email)]
+
+
+from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 
@@ -20,12 +34,15 @@ class CourseOut(CamelModel):
     credits: int
     is_elective: bool
     likes: int
+    enrolled_count: int = 0
+    lessons_count: int = 0
+    duration_seconds: int = 0
     level: str
 
 
 class StudentIn(CamelModel):
     name: str = Field(min_length=2)
-    email: EmailStr
+    email: Email
 
 
 class StudentOut(StudentIn):
@@ -61,6 +78,64 @@ class Token(BaseModel):
 
 class UserOut(CamelModel):
     id: int
-    email: EmailStr
+    email: Email
     role: str
     student_id: int | None
+
+
+class RegisterIn(StudentIn):
+    password: str = Field(min_length=15, max_length=128)
+
+
+class CourseEdit(CamelModel):
+    model_config = ConfigDict(extra="forbid")
+    title: str = Field(min_length=3, max_length=120)
+    description: str = Field(max_length=2000)
+    credits: int = Field(gt=0)
+    level: Literal["beginner", "intermediate", "advanced"]
+    is_elective: bool = False
+
+
+class CourseCreate(CourseEdit):
+    id: str = Field(max_length=64, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")
+
+
+class LessonIn(CamelModel):
+    model_config = ConfigDict(extra="forbid")
+    title: str = Field(min_length=3, max_length=120)
+    description: str = Field(default="", max_length=2000)
+    duration_seconds: int = Field(ge=1, le=21600)
+    position: int | None = Field(default=None, ge=1)
+    is_preview: bool = False
+
+
+class LessonPublic(CamelModel):
+    id: int
+    title: str
+    position: int
+    duration_seconds: int
+    is_preview: bool
+
+
+class LessonAdmin(LessonPublic):
+    description: str
+    has_video: bool
+    video_type: str | None
+    video_size: int | None
+
+
+class LessonDetail(LessonPublic):
+    course_id: str
+    description: str
+
+
+class Mark(CamelModel):
+    completed: bool
+
+
+class Progress(CamelModel):
+    completed_lesson_ids: list[int]
+    completed_lessons: int
+    total_lessons: int
+    percent: int
+    next_lesson_id: int | None

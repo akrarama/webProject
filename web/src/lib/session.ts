@@ -9,7 +9,7 @@ export async function saveToken(token: string) {
     secure: true,
     sameSite: "lax",
     path: "/",
-    maxAge: 15 * 60,
+    maxAge: Number(process.env.ACCESS_TOKEN_MINUTES || 15) * 60,
   });
 }
 

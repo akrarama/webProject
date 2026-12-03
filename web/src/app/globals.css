@@ -131,3 +131,151 @@ body {
     @apply font-sans;
   }
 }
+:root {
+  --ink: #153445;
+  --accent: #105f61;
+}
+body {
+  color: var(--ink);
+  background: #f4f6f5;
+  font-family: system-ui, sans-serif;
+}
+main,
+nav {
+  max-width: 68rem;
+  margin: auto;
+  padding: 1.25rem;
+}
+header {
+  background: #163647;
+  color: white;
+}
+nav,
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+nav a {
+  color: white;
+}
+.brand {
+  margin-right: auto;
+  font-weight: 750;
+  font-size: 1.25rem;
+}
+h1 {
+  font-size: clamp(1.8rem, 4vw, 3rem);
+  font-weight: 750;
+  line-height: 1.15;
+  margin: 1rem 0;
+}
+h2 {
+  font-size: 1.35rem;
+  font-weight: 650;
+  margin: 1rem 0 0.4rem;
+}
+p,
+ul,
+ol {
+  margin: 0.75rem 0;
+}
+a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+button,
+summary {
+  cursor: pointer;
+}
+button {
+  border-radius: 0.45rem;
+  padding: 0.55rem 0.85rem;
+  background: var(--accent);
+  color: white;
+  font-weight: 600;
+}
+button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+:focus-visible {
+  outline: 3px solid #e8a728;
+  outline-offset: 3px;
+}
+.panel,
+table {
+  background: white;
+  border: 1px solid #d3dedb;
+  border-radius: 0.7rem;
+  padding: 1.25rem;
+  margin: 1rem 0;
+  overflow-wrap: anywhere;
+}
+.narrow {
+  max-width: 32rem;
+  margin: 1rem auto;
+}
+.cards {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+}
+.cards .panel {
+  margin: 0;
+}
+.controls {
+  margin: 1rem 0;
+}
+form {
+  display: grid;
+  gap: 0.8rem;
+  margin: 0.8rem 0;
+  max-width: 34rem;
+}
+label {
+  display: block;
+  font-weight: 600;
+}
+input:not([type="checkbox"]),
+select,
+textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.45rem;
+  margin-top: 0.2rem;
+  border-radius: 0.35rem;
+  background: white;
+  border: 1px solid #78918c;
+}
+table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: 0.8rem;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid #d3dedb;
+}
+video {
+  width: 100%;
+  max-height: 65vh;
+  background: #122a3a;
+}
+progress {
+  accent-color: var(--accent);
+}
+[role="alert"] {
+  color: #9b241e;
+  display: block;
+}
+li {
+  padding: 0.35rem 0;
+}
