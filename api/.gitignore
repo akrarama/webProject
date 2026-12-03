@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+# A virtual environment was also created in the project root.
+bin/
+include/
+lib/
+pyvenv.cfg

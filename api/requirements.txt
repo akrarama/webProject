@@ -1,0 +1,8 @@
+fastapi[standard]
+sqlalchemy>=2.1,<2.2
+psycopg[binary]
+alembic
+pydantic-settings
+strawberry-graphql[fastapi]>=0.338,<0.339
+pyjwt
+pwdlib[argon2]
