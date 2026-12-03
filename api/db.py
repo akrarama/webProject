@@ -1,13 +1,13 @@
 from collections.abc import Iterator
 from datetime import datetime
+from typing import ClassVar
 
+from config import settings
 from sqlalchemy import DateTime, MetaData, Text, create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
-from config import settings
-
 engine = create_engine(settings.database_url, echo=settings.sql_echo)
-SessionLocal = sessionmaker(engine)
+SessionLocal = sessionmaker(engine, expire_on_commit=False)
 
 NAMING_CONVENTION = {
     "ix": "%(table_name)s_%(column_0_N_name)s_idx",
@@ -20,7 +20,7 @@ NAMING_CONVENTION = {
 
 class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
-    type_annotation_map = {str: Text, datetime: DateTime(timezone=True)}
+    type_annotation_map: ClassVar = {str: Text, datetime: DateTime(timezone=True)}
 
 
 def get_db() -> Iterator[Session]:

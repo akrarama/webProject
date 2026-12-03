@@ -1,11 +1,11 @@
 from logging.config import fileConfig
 
+import learning_models  # noqa: F401
+import models  # noqa: F401 - Загружает таблицы в Base.metadata для autogenerate.
 from alembic import context
-from sqlalchemy import create_engine, pool
-
-import models  # Загружает таблицы в Base.metadata для autogenerate.
 from config import settings
 from db import Base
+from sqlalchemy import create_engine, pool
 
 config = context.config
 if config.config_file_name is not None:

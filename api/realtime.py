@@ -1,0 +1,73 @@
+import json
+import secrets
+from time import monotonic
+
+from auth import CurrentUser
+from config import settings
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from pydantic import BaseModel
+
+router = APIRouter(tags=["События"])
+tickets = {}
+clients = {}
+
+
+class Ticket(BaseModel):
+    ticket: str
+
+
+@router.post("/ws/ticket", response_model=Ticket)
+async def issue_ticket(user: CurrentUser):
+    now = monotonic()
+    for key, (_, expires) in list(tickets.items()):
+        if expires <= now:
+            tickets.pop(key)
+    key = secrets.token_urlsafe(32)
+    tickets[key] = (user.id, now + 30)
+    return Ticket(ticket=key)
+
+
+async def broadcast(kind, course_id, **counts):
+    event = {"type": kind, "courseId": course_id, **counts}
+    for socket in list(clients):
+        try:
+            await socket.send_json(event)
+        except (OSError, RuntimeError, WebSocketDisconnect):
+            clients.pop(socket, None)
+
+
+@router.websocket("/ws")
+async def events(socket: WebSocket):
+    if socket.headers.get("origin") != settings.frontend_origin:
+        await socket.close(code=4401)
+        return
+    ticket = tickets.pop(socket.query_params.get("ticket"), None)
+    if not ticket or ticket[1] <= monotonic():
+        await socket.close(code=4401)
+        return
+    if list(clients.values()).count(ticket[0]) >= 5:
+        await socket.accept()
+        await socket.close(code=4429)
+        return
+    clients[socket] = ticket[0]
+    try:
+        await socket.accept()
+        while True:
+            frame = await socket.receive()
+            if frame["type"] == "websocket.disconnect":
+                break
+            data = frame.get("text")
+            if (
+                data is None
+                or len(data.encode()) > 1024
+                or json.loads(data) != {"type": "ping"}
+            ):
+                await socket.close(code=1008)
+                break
+            await socket.send_json({"type": "pong"})
+    except (ValueError, RecursionError):
+        await socket.close(code=1008)
+    except (WebSocketDisconnect, OSError):
+        pass
+    finally:
+        clients.pop(socket, None)

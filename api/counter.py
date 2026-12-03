@@ -1,9 +1,8 @@
 from contextvars import ContextVar
 
+from db import engine
 from fastapi import FastAPI, Request
 from sqlalchemy import event
-
-from db import engine
 
 # Один список виден и в задаче запроса, и в рабочих потоках FastAPI.
 current_count: ContextVar[list[int] | None] = ContextVar("sql_count", default=None)

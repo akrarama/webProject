@@ -1,9 +1,8 @@
 from datetime import UTC, datetime, timedelta
 
 import jwt
-from pwdlib import PasswordHash
-
 from config import settings
+from pwdlib import PasswordHash
 
 ALGORITHM = "HS256"
 ISSUER = "course-catalog-api"
