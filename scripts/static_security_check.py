@@ -12,14 +12,19 @@ import sys
 from pathlib import Path
 
 ROOT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(".")
-SKIP_DIRS = {".git", "node_modules", ".next", "__pycache__", ".venv", "venv"}
 problems: list[str] = []
 
 
 def files(pattern: str):
-    for p in ROOT.rglob(pattern):
-        if not any(part in SKIP_DIRS for part in p.parts):
-            yield p
+    # Проверяем рабочие файлы проекта, пропуская зависимости и локальные секреты из .gitignore.
+    output = subprocess.check_output(
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+        cwd=ROOT,
+    )
+    for name in output.decode().split("\0"):
+        path = ROOT / name
+        if name and path.is_file() and path.match(pattern):
+            yield path
 
 
 def _dynamic(node: ast.AST) -> bool:
@@ -58,7 +63,9 @@ def check_xss() -> None:  # SEC-05
 SECRET_PATTERNS = [
     (re.compile(r"sk-[A-Za-z0-9_\-]{20,}"), "ключ в стиле OpenAI"),
     (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"), "приватный ключ"),
-    (re.compile(r"(?i)\b(secret_key|openai_api_key|admin_password)\s*[:=]\s*['\"]?(?!\s|['\"]|\$|<|your|change|example)[A-Za-z0-9_\-/+]{12,}"), "значение секрета"),
+    # В коде только строковые литералы. Ссылка на переменную admin_password не содержит пароля.
+    (re.compile(r"""(?i)\b(secret_key|openai_api_key|admin_password)["']?[ \t]*[:=][ \t]*["']([A-Za-z0-9_/+\-]{12,})["']"""), "значение секрета"),
+
 ]
 
 
@@ -66,14 +73,15 @@ def check_secrets() -> None:  # SEC-10
     gi = ROOT / ".gitignore"
     if not gi.exists() or not re.search(r"(?m)^\.env\s*$", gi.read_text(encoding="utf-8")):
         problems.append("SEC-10: в .gitignore нет строки .env")
-    di = ROOT / ".dockerignore"
-    if not di.exists() or ".env" not in di.read_text(encoding="utf-8"):
-        problems.append("DEP-03: в .dockerignore нет .env")
+    for service in ("api", "web"):
+        di = ROOT / service / ".dockerignore"
+        if not di.exists() or ".env" not in di.read_text(encoding="utf-8"):
+            problems.append(f"DEP-03: в {di} нет .env")
     try:
         tracked = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
     except (OSError, subprocess.CalledProcessError):
         tracked = None
-    if tracked is not None and ".env" in tracked:
+    if tracked is not None and any(Path(name).name == ".env" for name in tracked):
         problems.append("SEC-10: файл .env добавлен в git (удалите и ОТОЗОВИТЕ ключи)")
     for path in files("*"):
         if not path.is_file() or path.suffix in {".png", ".jpg", ".mp4", ".webm", ".lock", ".json"} and path.name != ".env.example":
@@ -90,6 +98,9 @@ def check_secrets() -> None:  # SEC-10
     example = ROOT / ".env.example"
     if example.exists():
         for n, line in enumerate(example.read_text(encoding="utf-8").splitlines(), 1):
+            key, _, value = line.partition("=")
+            if key.strip() in {"SECRET_KEY", "POSTGRES_PASSWORD", "ADMIN_PASSWORD", "OPENAI_API_KEY"} and value.strip():
+                problems.append(f"SEC-10: .env.example:{n}: заполнено секретное поле")
             if re.match(r"NEXT_PUBLIC_\w*(KEY|SECRET|TOKEN|PASSWORD)", line, re.I):
                 problems.append(f"SEC-10: .env.example:{n}: секрет в NEXT_PUBLIC_*")
     for path in files("*.ts*"):

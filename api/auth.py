@@ -1,16 +1,14 @@
-import logging
 from typing import Annotated
 
 import services
+from auth_service import InvalidCredentials, RateLimited, login_user
 from db import get_db
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jwt import InvalidTokenError
-from limits import login_attempts
 from models import User
 from schemas import RegisterIn, Token
-from security import DUMMY_HASH, create_access_token, password_hash, read_access_token
-from sqlalchemy import select
+from security import create_access_token, password_hash, read_access_token
 from sqlalchemy.orm import Session
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -22,30 +20,20 @@ def unauthorized(detail: str) -> HTTPException:
     return HTTPException(401, detail, headers={"WWW-Authenticate": "Bearer"})
 
 
-def authenticate(db: Session, email: str, password: str) -> User | None:
-    user = db.scalar(select(User).where(User.email == email.strip().lower()))
-    hashed = user.password_hash if user is not None else DUMMY_HASH
-    matches = password_hash.verify(password, hashed)
-    return user if matches else None
-
-
 @router.post("/login", response_model=Token)
 def login(
     form: Annotated[OAuth2PasswordRequestForm, Depends()],
     db: SessionDep,
     response: Response,
 ):
-    email = form.username.strip().lower()
-    retry = login_attempts.take(email)
-    if retry:
+    try:
+        user = login_user(db, email=form.username, password=form.password)
+    except InvalidCredentials:
+        raise unauthorized("Incorrect email or password") from None
+    except RateLimited as exc:
         raise HTTPException(
-            429, "Слишком много попыток", headers={"Retry-After": str(retry)}
-        )
-    user = authenticate(db, email, form.password)
-    if user is None:
-        logging.getLogger("catalog").warning("login denied email=%r", email[:254])
-        raise unauthorized("Incorrect email or password")
-    login_attempts.clear(email)
+            429, "Слишком много попыток", headers={"Retry-After": str(exc.retry_after)}
+        ) from None
     response.headers["Cache-Control"] = "no-store"
     return Token(access_token=create_access_token(user.id))
 

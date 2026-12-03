@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { assertSameOrigin } from "@/lib/origin";
 import { backend } from "@/lib/dal";
 import { readToken } from "@/lib/session";
 
@@ -15,15 +16,9 @@ const routes = [
 type Context = { params: Promise<{ parts: string[] }> };
 
 async function forward(req: NextRequest, context: Context) {
-  if (
-    req.method !== "GET" &&
-    req.headers.get("origin") !==
-      (process.env.FRONTEND_ORIGIN || "http://localhost:3000")
-  ) {
-    return Response.json(
-      { detail: "Недопустимый источник запроса" },
-      { status: 403 },
-    );
+  if (req.method !== "GET") {
+    const denied = assertSameOrigin(req);
+    if (denied) return denied;
   }
   if (!(await readToken()))
     return Response.json({ detail: "Требуется вход" }, { status: 401 });

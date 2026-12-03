@@ -40,5 +40,4 @@ class Window:
             self.history.pop(key, None)
 
 
-login_attempts = Window(5, 900)
 ai_requests = Window(10, 60)

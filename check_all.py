@@ -403,6 +403,18 @@ def run(admin):
         len(hits),
     )
     call("GET", course + "/similar?limit=0", 422)
+    empty = call(
+        "POST",
+        "/ai/ask",
+        200,
+        student,
+        json={"question": "звездоплавание ксенобиология гравитоны антиматерия"},
+    ).json()
+    check(
+        "Вопрос вне каталога",
+        empty == {"answer": "В каталоге нет подходящих курсов", "sources": []},
+        len(empty["sources"]),
+    )
     word = "catalog" + uuid4().hex
     call(
         "PUT",
@@ -422,18 +434,6 @@ def run(admin):
         "Источники RAG",
         slug in [h["courseId"] for h in answer["sources"]],
         len(answer["sources"]),
-    )
-    empty = call(
-        "POST",
-        "/ai/ask",
-        200,
-        student,
-        json={"question": "звездоплавание ксенобиология гравитоны антиматерия"},
-    ).json()
-    check(
-        "Вопрос вне каталога",
-        empty == {"answer": "В каталоге нет подходящих курсов", "sources": []},
-        len(empty["sources"]),
     )
     picks = call(
         "POST", "/ai/recommend", 200, student, json={"interests": "изучать Python"}

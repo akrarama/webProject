@@ -14,6 +14,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: "24", cache: npm, cache-dependency-path: web/package-lock.json}
       - run: pip install ruff httpx websockets
+      - run: python scripts/static_security_check.py
       - run: ruff check api
       - run: npm ci && npm run lint && npm run build
         working-directory: web
@@ -35,4 +36,4 @@ jobs:
           diff -q "$RUNNER_TEMP/videos-before" "$RUNNER_TEMP/videos-after"
           python check_all.py
       - run: docker compose down
-        if: always()
+        if: always() && hashFiles('.env') != ''
