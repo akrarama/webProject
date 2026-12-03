@@ -1,18 +1,20 @@
-import CourseCard from "@/components/CourseCard";
-import { getCourses } from "@/lib/courses";
-
-export default async function CoursesPage() {
-  const courses = await getCourses();
-
+import Catalog from "@/components/Catalog";
+import { backend, currentUser, data } from "@/lib/dal";
+import type { Course } from "@/lib/catalog";
+export default async function Courses() {
+  const res = await backend("/courses?page_size=9");
+  if (!res.ok) throw Error("Каталог недоступен");
+  const user = await currentUser();
+  const favorites =
+    user?.role === "student" ? await data<Course[]>("/favorites") : [];
   return (
-    <section>
-      <h1 className="text-3xl font-bold tracking-tight text-slate-900">Courses</h1>
-      <p className="text-slate-600 mt-2">Choose a course to see its details.</p>
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
-        {courses.map((course) => (
-          <CourseCard key={course.id} {...course} />
-        ))}
-      </div>
-    </section>
+    <>
+      <h1>Каталог курсов</h1>
+      <Catalog
+        initial={await res.json()}
+        count={Number(res.headers.get("x-total-count"))}
+        favorites={favorites.map((c) => c.id)}
+      />
+    </>
   );
 }

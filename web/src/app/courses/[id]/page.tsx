@@ -1,50 +1,129 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import LikeButton from "@/components/LikeButton";
-import { EnrollForm } from "@/components/EnrollForm";
-import { getCourse } from "@/lib/courses";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-
-type CoursePageProps = {
-  params: Promise<{ id: string }>;
-};
-
-export default async function CoursePage({ params }: CoursePageProps) {
+import type { Metadata } from "next";
+import ActionButton from "@/components/ActionButton";
+import LiveCounts from "@/components/LiveCounts";
+import { apiUrl, currentUser, data } from "@/lib/dal";
+import { Course, duration, Hit, Lesson, Progress } from "@/lib/catalog";
+type Props = { params: Promise<{ id: string }> };
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const res = await fetch(
+    apiUrl + "/courses/" + encodeURIComponent((await params).id),
+    { cache: "no-store" },
+  );
+  if (!res.ok) return { title: "Курс" };
+  const c: Course = await res.json();
+  return { title: c.title, description: c.description };
+}
+export default async function CoursePage({ params }: Props) {
   const { id } = await params;
-  const course = await getCourse(id);
-
-  if (!course) notFound();
-
+  const path = "/courses/" + encodeURIComponent(id);
+  const [user, course, lessons, similar] = await Promise.all([
+    currentUser(),
+    data<Course>(path),
+    data<Lesson[]>(path + "/lessons"),
+    data<Hit[]>(path + "/similar"),
+  ]);
+  const student = user?.role === "student";
+  const [records, progress, favorites] = await Promise.all([
+    student
+      ? data<{ id: number; courseId: string }[]>(
+          "/students/" + user.studentId + "/enrollments",
+        )
+      : [],
+    student ? data<Progress>(path + "/progress") : null,
+    student ? data<Course[]>("/favorites") : [],
+  ]);
+  const record = records.find((r) => r.courseId === id);
+  const saved = favorites.some((c) => c.id === id);
+  const login = "/login?next=" + encodeURIComponent(path);
   return (
-    <article className="max-w-2xl mx-auto">
-      <Card className="shadow-sm">
-        <CardHeader>
-          <Link
-            href="/courses"
-            className="text-sm font-medium text-slate-500 hover:text-slate-900 transition-colors mb-2 inline-block"
-          >
-            &larr; Back to courses
-          </Link>
-          <CardTitle className="text-2xl sm:text-3xl font-bold">
-            {course.title}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <p className="text-base text-slate-600 leading-relaxed">
-            {course.description}
-          </p>
-          <p className="text-sm font-medium text-slate-700">
-            <strong>Credits:</strong> {course.credits}
-          </p>
-          <div>
-            <LikeButton courseId={course.id} initialLikes={course.likes} />
-          </div>
-          <section className="space-y-3 border-t pt-4">
-            <h2 className="text-xl font-semibold">Enroll in this course</h2>
-            <EnrollForm courseId={course.id} />
-          </section>
-        </CardContent>
-      </Card>
-    </article>
+    <>
+      <Link href="/courses">← Каталог</Link>
+      <section className="panel">
+        <h1>{course.title}</h1>
+        <p>{course.description}</p>
+        <p>
+          {course.level} · {course.credits} кр. ·{" "}
+          {duration(course.durationSeconds)}
+        </p>
+        <LiveCounts course={course} signedIn={!!user} />
+        <div className="controls">
+          {user ? (
+            <ActionButton path={path + "/like"}>Лайк</ActionButton>
+          ) : (
+            <Link href={login}>Лайк</Link>
+          )}
+          {!user && <Link href={login}>Записаться</Link>}
+          {student &&
+            (record ? (
+              <ActionButton
+                path={"/enrollments/" + record.id}
+                method="DELETE"
+                confirmText="Отменить запись на курс?"
+              >
+                Отменить запись
+              </ActionButton>
+            ) : (
+              <ActionButton
+                path="/enrollments"
+                body={{ courseId: id, studentId: user.studentId }}
+              >
+                Записаться
+              </ActionButton>
+            ))}
+          {student && (
+            <ActionButton
+              path={"/favorites/" + id}
+              method={saved ? "DELETE" : "PUT"}
+            >
+              {saved ? "Убрать из избранного" : "В избранное"}
+            </ActionButton>
+          )}
+        </div>
+      </section>
+      <h2>Уроки</h2>
+      {record && progress && (
+        <p>
+          <progress value={progress.percent} max="100" /> {progress.percent}%{" "}
+          {progress.nextLessonId && (
+            <Link href={path + "/lessons/" + progress.nextLessonId}>
+              {progress.completedLessons ? "Продолжить" : "Начать"}
+            </Link>
+          )}
+        </p>
+      )}
+      {!lessons.length && <p>Уроки ещё готовятся.</p>}
+      <ol>
+        {lessons
+          .filter((l) => !("hasVideo" in l) || l.hasVideo)
+          .map((l) => (
+            <li key={l.id}>
+              <Link href={path + "/lessons/" + l.id}>
+                {l.position}. {l.title}
+              </Link>{" "}
+              · {duration(l.durationSeconds)}{" "}
+              {progress?.completedLessonIds.includes(l.id)
+                ? "✓ Пройден"
+                : !record && user?.role !== "admin" && !l.isPreview
+                  ? "🔒"
+                  : l.isPreview
+                    ? "Превью"
+                    : ""}
+            </li>
+          ))}
+      </ol>
+      {similar.length > 0 && (
+        <>
+          <h2>Похожие курсы</h2>
+          <ul>
+            {similar.map((hit) => (
+              <li key={hit.courseId}>
+                <Link href={"/courses/" + hit.courseId}>{hit.title}</Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </>
   );
 }

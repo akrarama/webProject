@@ -1,38 +1,70 @@
-import { gql } from "@/lib/graphql";
-
-const MY_COURSES = `
-  query MyCourses($id: ID!) {
-    student(id: $id) {
-      name
-      enrollments { id course { title credits level } }
-    }
-  }
-`;
-
-type MyCourses = {
-  student: {
-    name: string;
-    enrollments: {
-      id: string;
-      course: { title: string; credits: number; level: string };
-    }[];
-  } | null;
+import Link from "next/link";
+import ActionButton from "@/components/ActionButton";
+import { data, verifySession } from "@/lib/dal";
+type Entry = {
+  id: string;
+  enrolledAt: string;
+  course: { id: string; title: string };
+  progress: { percent: number; nextLessonId: number | null };
 };
-
-export default async function MyCoursesPage() {
-  const { student } = await gql<MyCourses>(MY_COURSES, { id: "2" });
-  if (student === null) throw new Error("Student not found");
-
+export default async function MyCourses() {
+  const user = await verifySession("/my-courses");
+  const query =
+    "query MyCourses($id:ID!){student(id:$id){enrollments{id enrolledAt course{id title} progress{percent nextLessonId}}}}";
+  let entries: Entry[] = [];
+  if (user.studentId) {
+    const result = await data<{
+      data?: { student: { enrollments: Entry[] } };
+      errors?: unknown[];
+    }>("/graphql", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        query,
+        variables: { id: String(user.studentId) },
+      }),
+    });
+    if (result.errors || !result.data)
+      throw Error("Не удалось получить записи");
+    entries = result.data.student.enrollments;
+  }
   return (
-    <section>
-      <h1 className="text-3xl font-bold">My courses: {student.name}</h1>
-      <ul className="mt-4 list-disc space-y-2 pl-6">
-        {student.enrollments.map(({ id, course }) => (
-          <li key={id}>
-            {course.title} — {course.credits} credits, level: {course.level}
-          </li>
-        ))}
-      </ul>
-    </section>
+    <>
+      <h1>Мои курсы</h1>
+      {!entries.length && (
+        <p>
+          Пока нет записей. <Link href="/courses">Выбрать курс</Link>
+        </p>
+      )}
+      {entries.map(({ id, course, progress, enrolledAt }) => (
+        <article className="panel" key={id}>
+          <h2>
+            <Link href={"/courses/" + course.id}>{course.title}</Link>
+          </h2>
+          <p>
+            Дата записи · {new Date(enrolledAt).toLocaleDateString("ru-RU")}
+          </p>
+          <progress max="100" value={progress.percent} /> {progress.percent}%
+          <div className="controls">
+            {progress.nextLessonId && (
+              <Link
+                href={
+                  "/courses/" + course.id + "/lessons/" + progress.nextLessonId
+                }
+              >
+                Продолжить
+              </Link>
+            )}
+            <ActionButton
+              path={"/enrollments/" + id}
+              method="DELETE"
+              confirmText="Отменить запись?"
+            >
+              Отменить запись
+            </ActionButton>
+          </div>
+        </article>
+      ))}
+    </>
   );
 }

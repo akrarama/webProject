@@ -1,8 +1,3 @@
 import type { NextConfig } from "next";
-
-const nextConfig: NextConfig = {
-  /* config options here */
-  reactCompiler: true,
-};
-
-export default nextConfig;
+const config: NextConfig = { output: "standalone", reactCompiler: true };
+export default config;

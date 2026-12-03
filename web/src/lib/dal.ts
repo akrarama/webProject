@@ -1,25 +1,46 @@
 import "server-only";
-import { redirect } from "next/navigation";
 import { cache } from "react";
-import { API_URL } from "@/lib/api";
-import { readToken } from "@/lib/session";
+import { notFound, redirect } from "next/navigation";
+import { readToken } from "./session";
+import type { User } from "./catalog";
 
-type CurrentUser = {
-  id: number;
-  email: string;
-  role: "student" | "admin";
-  studentId: number | null;
-};
+export const apiUrl = process.env.API_URL || "http://localhost:8000";
 
-export const verifySession = cache(async (): Promise<CurrentUser> => {
+export async function backend(path: string, init: RequestInit = {}) {
   const token = await readToken();
-  if (!token) redirect("/login");
-
-  const response = await fetch(`${API_URL}/me`, {
-    headers: { Authorization: `Bearer ${token}` },
+  const headers = new Headers(init.headers);
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const response = await fetch(apiUrl + path, {
+    ...init,
+    headers,
     cache: "no-store",
   });
-  if (response.status === 401) redirect("/login");
-  if (!response.ok) throw new Error(`API error: ${response.status}`);
-  return response.json();
+  const publicCourse =
+    /^\/courses(?:\/[a-z0-9-]+(?:\/(?:lessons|similar))?)?(?:\?|$)/.test(path);
+  if (response.status === 401 && !init.method && publicCourse) {
+    return fetch(apiUrl + path, { cache: "no-store" });
+  }
+  return response;
+}
+
+export const currentUser = cache(async (): Promise<User | null> => {
+  if (!(await readToken())) return null;
+  const res = await backend("/me");
+  if (res.status === 401) return null;
+  if (!res.ok) throw Error("Не удалось проверить сессию");
+  return res.json();
 });
+
+export async function verifySession(path = "/account", role?: "admin") {
+  const user = await currentUser();
+  if (!user) redirect("/login?expired=1&next=" + encodeURIComponent(path));
+  if (role && user.role !== role) redirect("/account?denied=1");
+  return user;
+}
+
+export async function data<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await backend(path, init);
+  if (res.status === 404) notFound();
+  if (!res.ok) throw Error("Данные временно недоступны");
+  return res.json();
+}
