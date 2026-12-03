@@ -22,5 +22,17 @@ jobs:
       - run: docker compose exec -T api python start.py alembic check
       - run: python check_all.py
         env: {MAX_VIDEO_MB: "2"}
+      - name: Verify persistence after restart
+        env: {MAX_VIDEO_MB: "2"}
+        run: |
+          docker compose exec -T db pg_dump -U catalog --data-only --inserts catalog | grep '^INSERT INTO' | sort > "$RUNNER_TEMP/rows-before"
+          docker compose exec -T api sh -c 'cd "$VIDEO_DIR" && sha256sum *.mp4 | sort' > "$RUNNER_TEMP/videos-before"
+          docker compose down
+          docker compose up --wait
+          docker compose exec -T db pg_dump -U catalog --data-only --inserts catalog | grep '^INSERT INTO' | sort > "$RUNNER_TEMP/rows-after"
+          docker compose exec -T api sh -c 'cd "$VIDEO_DIR" && sha256sum *.mp4 | sort' > "$RUNNER_TEMP/videos-after"
+          diff -q "$RUNNER_TEMP/rows-before" "$RUNNER_TEMP/rows-after"
+          diff -q "$RUNNER_TEMP/videos-before" "$RUNNER_TEMP/videos-after"
+          python check_all.py
       - run: docker compose down
         if: always()

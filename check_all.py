@@ -130,6 +130,15 @@ def ws_checks(token, course_id):
             except ConnectionClosed as exc:
                 code = exc.rcvd.code
             check("Пять соединений", code == 4429, code)
+        # Освобождаем очереди после широковещательного события.
+        json.loads(first.recv(timeout=2))
+        first.send(" " * 1025)
+        try:
+            first.recv(timeout=2)
+            code = 0
+        except ConnectionClosed as exc:
+            code = exc.rcvd.code
+        check("Размер входящего WS-сообщения", code == 1008, code)
         second.send('{"type":"unknown"}')
         try:
             second.recv(timeout=2)
