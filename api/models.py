@@ -6,6 +6,8 @@ from sqlalchemy import (
     CheckConstraint,
     ForeignKey,
     Identity,
+    Index,
+    String,
     UniqueConstraint,
     func,
     text,
@@ -43,7 +45,10 @@ class Course(Base):
 
 class Student(Base):
     __tablename__ = "students"
-    __table_args__ = (CheckConstraint("char_length(name) >= 2", name="name"),)
+    __table_args__ = (
+        CheckConstraint("char_length(name) >= 2", name="name"),
+        CheckConstraint("email = lower(email)", name="email_lowercase"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     name: Mapped[str]
@@ -73,7 +78,10 @@ class Enrollment(Base):
 
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = (CheckConstraint("role IN ('student', 'admin')", name="role"),)
+    __table_args__ = (
+        CheckConstraint("role IN ('student', 'admin')", name="role"),
+        CheckConstraint("email = lower(email)", name="email_lowercase"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     email: Mapped[str] = mapped_column(unique=True)
@@ -81,4 +89,21 @@ class User(Base):
     role: Mapped[str] = mapped_column(server_default=text("'student'"))
     student_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("students.id", ondelete="SET NULL"), unique=True
+    )
+
+
+class LoginAttempt(Base):
+    """Неудачные попытки входа (SEC-03). Счётчик в PostgreSQL: общий для всех экземпляров API."""
+
+    __tablename__ = "login_attempts"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    email: Mapped[str] = mapped_column(String(254), nullable=False)
+    attempted_at: Mapped[datetime] = mapped_column(
+        nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        Index("ix_login_attempts_email_attempted_at", "email", "attempted_at"),
+        Index("ix_login_attempts_attempted_at", "attempted_at"),
     )

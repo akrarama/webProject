@@ -10,7 +10,11 @@ export function assertSameOrigin(request: Request): Response | null {
   const origin = request.headers.get("origin");
   if (!allowed || !origin || origin !== allowed) {
     return Response.json(
-      { type: "https://example.com/problems/forbidden", title: "Недопустимый источник запроса", status: 403 },
+      {
+        type: "https://example.com/problems/forbidden",
+        title: "Недопустимый источник запроса",
+        status: 403,
+      },
       { status: 403, headers: { "Content-Type": "application/problem+json" } },
     );
   }

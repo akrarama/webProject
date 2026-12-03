@@ -2,6 +2,7 @@
 
 SEC-02 (пароль), SEC-03 (окно попыток), FR-03 (нормализация e-mail), SEC-12 (журнал).
 """
+
 from __future__ import annotations
 
 import math
@@ -37,13 +38,19 @@ def validate_password(password: str) -> list[str]:
     return []
 
 
-def retry_after(failures: list[datetime], now: datetime,
-                limit: int = LOGIN_MAX_FAILURES, window: timedelta = LOGIN_WINDOW) -> int | None:
+def retry_after(
+    failures: list[datetime],
+    now: datetime,
+    limit: int = LOGIN_MAX_FAILURES,
+    window: timedelta = LOGIN_WINDOW,
+) -> int | None:
     """None, если вход разрешён; иначе число секунд до снятия блокировки (Retry-After)."""
     recent = sorted((t for t in failures if now - t < window), reverse=True)
     if len(recent) < limit:
         return None
-    unblock_at = recent[limit - 1] + window  # когда самая старая из последних `limit` ошибок выйдет из окна
+    unblock_at = (
+        recent[limit - 1] + window
+    )  # когда самая старая из последних `limit` ошибок выйдет из окна
     return max(1, math.ceil((unblock_at - now).total_seconds()))
 
 

@@ -42,14 +42,4 @@ export function duration(seconds: number) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-export function safeNext(value: string | undefined) {
-  if (
-    !value ||
-    !value.startsWith("/") ||
-    value.startsWith("//") ||
-    value.includes("\\") ||
-    Array.from(value).some((c) => c.charCodeAt(0) < 32)
-  )
-    return "/my-courses";
-  return value;
-}
+export { safeNext } from "./safe-next";
