@@ -20,6 +20,9 @@ if not os.getenv("DATABASE_URL"):
         "postgresql+psycopg://catalog:" + quote(password, safe="") + "@db/catalog"
     )
 
+if len(sys.argv) > 1 and sys.argv[1] != "serve":
+    os.execvp(sys.argv[1], sys.argv[1:])
+
 subprocess.run(["alembic", "upgrade", "head"], check=True)
 subprocess.run([sys.executable, "bootstrap.py"], check=True)
 # Uvicorn не журналирует адрес рукопожатия с одноразовым билетом.

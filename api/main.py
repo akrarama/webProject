@@ -1,4 +1,5 @@
 import logging
+import sys
 from typing import Annotated, Literal
 
 import advisor
@@ -31,6 +32,12 @@ from schemas import (
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 
+logging.basicConfig(
+    level=logging.INFO,
+    stream=sys.stdout,
+    format="%(asctime)s %(levelname)s %(name)s %(message)s",
+)
+logging.getLogger("httpx").setLevel(logging.WARNING)
 production = settings.env == "production"
 app = FastAPI(
     title="Каталог курсов",

@@ -11,4 +11,5 @@ RUN pip install --no-cache-dir --no-index --find-links=/wheels -r requirements.t
 RUN useradd --create-home --uid 10001 catalog && mkdir -p /data/videos /data/private && chown -R catalog:catalog /data
 COPY . .
 USER catalog
-CMD ["python", "start.py"]
+ENTRYPOINT ["python", "start.py"]
+CMD ["serve"]
