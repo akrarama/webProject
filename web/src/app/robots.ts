@@ -1,3 +1,4 @@
+/** Динамический `/robots.txt`: открывает индексацию публичного каталога и скрывает закрытые разделы. */
 import { MetadataRoute } from "next";
 export const dynamic = "force-dynamic";
 

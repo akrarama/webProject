@@ -1,3 +1,6 @@
+/** Серверный Data Access Layer (DAL) для Server Components и Route Handlers.
+ *  Выполняет запросы к FastAPI с Bearer-токеном из cookie, кэширует `currentUser` на рендер,
+ *  проверяет сессию/роль (`verifySession`) и обрабатывает 404 через `notFound()`. */
 import "server-only";
 import { cache } from "react";
 import { notFound, redirect } from "next/navigation";

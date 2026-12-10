@@ -1,3 +1,6 @@
+/** Серверный Route Handler — прокси BFF (`/api/*`) между браузером и FastAPI.
+ *  Проверяет `Origin` при изменениях, подставляет Bearer JWT из httpOnly-cookie `session`,
+ *  ограничивает допустимые пути белым списком и потоково пробрасывает загрузку/Range-отдачу видео. */
 import { NextRequest } from "next/server";
 import { assertSameOrigin } from "@/lib/origin";
 import { backend } from "@/lib/dal";

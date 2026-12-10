@@ -1,3 +1,5 @@
+/** Общие TypeScript-типы домена (Course, User, Lesson, Progress, Hit)
+ *  и безопасные утилиты форматирования/переадресации (`duration`, `safeNext`). */
 export type Course = {
   id: string;
   title: string;

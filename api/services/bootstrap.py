@@ -1,17 +1,30 @@
-"""Первый запуск. Учебные данные создаются только в development."""
+"""Начальное заполнение БД и каталога видео при старте контейнера (`python -m services.bootstrap`).
+
+Содержит фиксированный список учебных аккаунтов `DEMO_USERS` для `development`.
+В `production` запрещает наличие демо-аккаунтов и идемпотентно создаёт первого
+администратора из `ADMIN_EMAIL` / `ADMIN_PASSWORD`. В `development` один раз
+(по маркеру `seed_versions`) создаёт 12 курсов, студентов, уроки с `sample.mp4` и индекс.
+"""
 
 import shutil
 from pathlib import Path
 from uuid import uuid4
 
-from advisor import reindex_course
-from config import settings
-from db import SessionLocal
-from demo_accounts import USERS
-from learning_models import Lesson, LessonProgress
-from models import Course, Enrollment, Student, User
-from security import password_hash
+from core.config import settings
+from core.db import SessionLocal
+from core.security import password_hash
+from models.catalog import Course, Enrollment, Student, User
+from models.learning import Lesson, LessonProgress, SeedVersion
 from sqlalchemy import select
+
+from services.advisor import reindex_course
+
+DEMO_USERS = [
+    ("admin@example.com", "admin", None, "admin-demo-password"),
+    ("aigerim@example.com", "student", 1, "aigerim-demo-pass"),
+    ("daniyar@example.com", "student", 2, "daniyar-demo-pass"),
+    ("asel@example.com", "student", 3, "asel-demo-password"),
+]
 
 CATALOG = [
     (
@@ -78,7 +91,7 @@ def setup(db):
     settings.video_dir.mkdir(parents=True, exist_ok=True)
     if settings.env == "production":
         if db.scalar(
-            select(User.id).where(User.email.in_([email for email, *_ in USERS]))
+            select(User.id).where(User.email.in_([email for email, *_ in DEMO_USERS]))
         ):
             raise SystemExit("Production требует базу без демо-аккаунтов")
         if db.scalar(select(User.id).where(User.role == "admin")):
@@ -96,10 +109,9 @@ def setup(db):
         return
 
     # Метка в БД переживает перезапуск и удаление демо-курса администратором.
-    from learning_models import SeedVersion
-
     if db.get(SeedVersion, "final-v1"):
         return
+    sample_video = Path(__file__).resolve().parent.parent / "seed/sample.mp4"
     created_files = []
     try:
         for i, (slug, title, description, level) in enumerate(CATALOG):
@@ -119,7 +131,7 @@ def setup(db):
         students = []
         roster = [
             (email, email.split("@")[0].title())
-            for email, role, *_ in USERS
+            for email, role, *_ in DEMO_USERS
             if role == "student"
         ]
         roster += [(f"learner{i}@example.com", f"Студент {i}") for i in range(4, 9)]
@@ -130,7 +142,7 @@ def setup(db):
                 db.add(student)
                 db.flush()
             students.append(student)
-        for email, role, number, password in USERS:
+        for email, role, number, password in DEMO_USERS:
             if db.scalar(select(User.id).where(User.email == email)) is None:
                 db.add(
                     User(
@@ -145,7 +157,7 @@ def setup(db):
             for pos, title in enumerate(topics, 1):
                 key = f"{uuid4()}.mp4"
                 path = settings.video_dir / key
-                shutil.copyfile(Path(__file__).parent / "seed/sample.mp4", path)
+                shutil.copyfile(sample_video, path)
                 created_files.append(path)
                 lesson = Lesson(
                     course_id=course_id,

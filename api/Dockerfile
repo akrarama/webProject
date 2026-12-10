@@ -1,3 +1,5 @@
+# Сборка Docker-образа backend-сервиса (FastAPI) под непривилегированным пользователем `catalog`.
+# Подготавливает тома `/data/videos` и `/data/private` и запускает стек через `start.py`.
 FROM python:3.13-slim AS builder
 WORKDIR /build
 COPY requirements.txt .

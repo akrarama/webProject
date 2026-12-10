@@ -1,3 +1,4 @@
+/** Динамический `/sitemap.xml`: перечисляет публичные страницы и карточки всех курсов из API. */
 import { MetadataRoute } from "next";
 import { allCourses } from "@/lib/pages";
 export const dynamic = "force-dynamic";

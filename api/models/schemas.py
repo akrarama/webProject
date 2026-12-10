@@ -1,8 +1,17 @@
+"""Pydantic-схемы запросов и ответов REST API.
+
+Задают валидацию входных данных (длина пароля, поля курса и урока, запрет лишних
+полей через `extra="forbid"`, нормализация e-mail) и сериализацию ответов
+в camelCase (через базовый класс `CamelModel`) для фронтенда на Next.js.
+"""
+
 from datetime import datetime
 from typing import Annotated, Literal
 
+from core.security import PASSWORD_MAX, PASSWORD_MIN
 from email_validator import validate_email
-from pydantic import AfterValidator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic.alias_generators import to_camel
 
 
 def normalize_email(value: str) -> str:
@@ -12,10 +21,6 @@ def normalize_email(value: str) -> str:
 
 
 Email = Annotated[str, AfterValidator(normalize_email)]
-
-
-from pydantic import BaseModel, ConfigDict, Field
-from pydantic.alias_generators import to_camel
 
 
 class CamelModel(BaseModel):
@@ -84,7 +89,7 @@ class UserOut(CamelModel):
 
 
 class RegisterIn(StudentIn):
-    password: str = Field(min_length=15, max_length=128)
+    password: str = Field(min_length=PASSWORD_MIN, max_length=PASSWORD_MAX)
 
 
 class CourseEdit(CamelModel):

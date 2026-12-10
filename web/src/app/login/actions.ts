@@ -1,4 +1,6 @@
 "use server";
+/** Server Action входа и регистрации: отправляет данные в `/auth/login` или `/auth/register`,
+ *  сохраняет JWT в httpOnly-cookie `session` и перенаправляет по проверенному `safeNext(next)`. */
 import { redirect } from "next/navigation";
 import { apiUrl } from "@/lib/dal";
 import { safeNext } from "@/lib/catalog";

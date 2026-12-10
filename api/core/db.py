@@ -1,10 +1,18 @@
+"""Подключение к PostgreSQL, фабрика сессий и базовая модель SQLAlchemy.
+
+Создаёт `engine`, `SessionLocal`, базовый класс `Base` с единым соглашением
+именования ограничений и индексов для Alembic, а также зависимость `get_db`,
+открывающую и закрывающую сессию БД на время каждого запроса.
+"""
+
 from collections.abc import Iterator
 from datetime import datetime
 from typing import ClassVar
 
-from config import settings
 from sqlalchemy import DateTime, MetaData, Text, create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+
+from core.config import settings
 
 engine = create_engine(settings.database_url, echo=settings.sql_echo)
 SessionLocal = sessionmaker(engine, expire_on_commit=False)

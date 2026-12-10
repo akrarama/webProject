@@ -1,3 +1,4 @@
+/* Базовые стили приложения: подключение Tailwind CSS v4, токены темы shadcn и оформление панелей/форм. */
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";

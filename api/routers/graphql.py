@@ -1,31 +1,33 @@
-from collections import defaultdict
-from datetime import datetime
-from typing import Annotated
+"""GraphQL-схема и роутер Strawberry (`/graphql`).
 
-import services
+Описывает запросы (`me`, `courses`, `course`, `students`, `student`, `enrollments`)
+и мутации (`enroll`, `likeCourse`) с проверкой прав, `DataLoader` против N+1,
+ограничением глубины/алиасов и маскировкой внутренних ошибок. Используется в «Моих курсах».
+"""
+
+from datetime import datetime
+
 import strawberry
-from auth import OptionalUser
-from config import settings
-from db import get_db
-from fastapi import Depends
+from core.config import settings
 from graphql import GraphQLError
-from learning_models import Lesson, LessonProgress
-from lessons import progress_for
-from models import Course, Enrollment, Student, User
-from realtime import broadcast
-from services import can_access_student
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session
-from strawberry.dataloader import DataLoader
+from models.catalog import Course, Enrollment, Student
+from services import catalog as catalog_service
+from services.enrollments import can_access_student, enroll, enrollment_count
+from services.errors import ServiceError
+from services.lessons import progress_for
+from sqlalchemy import select
 from strawberry.extensions import (
     DisableIntrospection,
     MaskErrors,
     MaxAliasesLimiter,
     QueryDepthLimiter,
 )
-from strawberry.fastapi import BaseContext, GraphQLRouter
+from strawberry.fastapi import GraphQLRouter
 from strawberry.permission import BasePermission
 from strawberry.types import Info
+
+from routers.graphql_context import get_context
+from routers.realtime import broadcast
 
 
 def check_limit(limit: int) -> int:
@@ -44,73 +46,6 @@ def parse_id(value: strawberry.ID) -> int:
 def should_mask(error: GraphQLError) -> bool:
     original = error.original_error
     return original is not None and not isinstance(original, GraphQLError)
-
-
-def batch_loader(db: Session, column, many: bool = False) -> DataLoader:
-    model = column.class_
-
-    async def load(keys: list) -> list:
-        stmt = select(model).where(column.in_(keys)).order_by(model.id)
-        groups = defaultdict(list)
-        for row in db.scalars(stmt):
-            groups[getattr(row, column.key)].append(row)
-
-        # DataLoader сопоставляет ключи и результаты по позиции.
-        if many:
-            return [groups[key] for key in keys]
-        return [groups[key][0] if groups[key] else None for key in keys]
-
-    return DataLoader(load_fn=load)
-
-
-class Context(BaseContext):
-    def __init__(self, db: Session, user: User | None):
-        super().__init__()
-        self.db = db
-        self.user = user
-        self.courses = batch_loader(db, Course.id)
-        self.students = batch_loader(db, Student.id)
-        self.course_enrollments = batch_loader(db, Enrollment.course_id, many=True)
-        self.student_enrollments = batch_loader(db, Enrollment.student_id, many=True)
-
-        async def load_lessons(keys):
-            stmt = (
-                select(Lesson)
-                .where(Lesson.course_id.in_(keys), Lesson.video_key.is_not(None))
-                .order_by(Lesson.position, Lesson.id)
-            )
-            grouped = defaultdict(list)
-            for lesson in db.scalars(stmt):
-                grouped[lesson.course_id].append(lesson)
-            return [grouped[key] for key in keys]
-
-        async def load_done(keys):
-            rows = db.execute(
-                select(LessonProgress.student_id, LessonProgress.lesson_id).where(
-                    LessonProgress.student_id.in_(keys)
-                )
-            )
-            grouped = defaultdict(set)
-            for student_id, lesson_id in rows:
-                grouped[student_id].add(lesson_id)
-            return [grouped[key] for key in keys]
-
-        async def load_counts(keys):
-            rows = db.execute(
-                select(Enrollment.course_id, func.count())
-                .where(Enrollment.course_id.in_(keys))
-                .group_by(Enrollment.course_id)
-            )
-            counts = dict(rows.all())
-            return [counts.get(key, 0) for key in keys]
-
-        self.lessons = DataLoader(load_fn=load_lessons)
-        self.done = DataLoader(load_fn=load_done)
-        self.counts = DataLoader(load_fn=load_counts)
-
-
-def get_context(db: Annotated[Session, Depends(get_db)], user: OptionalUser) -> Context:
-    return Context(db, user)
 
 
 class IsAuthenticated(BasePermission):
@@ -293,7 +228,7 @@ class LikePayload:
     user_errors: list[UserError] = strawberry.field(default_factory=list)
 
 
-def as_user_errors(error: services.ServiceError) -> list[UserError]:
+def as_user_errors(error: ServiceError) -> list[UserError]:
     return [UserError(code=error.code, message=error.message)]
 
 
@@ -301,13 +236,12 @@ def as_user_errors(error: services.ServiceError) -> list[UserError]:
 class Mutation:
     @strawberry.mutation(permission_classes=[IsAuthenticated])
     async def enroll(self, info: Info, input: EnrollInput) -> EnrollPayload:
-        if not can_access_student(info.context.user, parse_id(input.student_id)):
+        student_id = parse_id(input.student_id)
+        if not can_access_student(info.context.user, student_id):
             raise GraphQLError("Чужая запись")
         try:
-            enrollment = services.enroll(
-                info.context.db, input.course_id, parse_id(input.student_id)
-            )
-        except services.ServiceError as error:
+            enrollment = enroll(info.context.db, input.course_id, student_id)
+        except ServiceError as error:
             return EnrollPayload(user_errors=as_user_errors(error))
         # Следующее поле той же мутации должно увидеть новую запись.
         info.context.course_enrollments.clear_all()
@@ -315,15 +249,15 @@ class Mutation:
         await broadcast(
             "enrollment.created",
             input.course_id,
-            enrolled=services.enrollment_count(info.context.db, input.course_id),
+            enrolled=enrollment_count(info.context.db, input.course_id),
         )
         return EnrollPayload(enrollment=enrollment)
 
     @strawberry.mutation(permission_classes=[IsAuthenticated])
     async def like_course(self, info: Info, id: strawberry.ID) -> LikePayload:
         try:
-            course = services.like_course(info.context.db, id)
-        except services.ServiceError as error:
+            course = catalog_service.like_course(info.context.db, id)
+        except ServiceError as error:
             return LikePayload(user_errors=as_user_errors(error))
         info.context.courses.clear_all()
         await broadcast("course.liked", id, likes=course.likes)

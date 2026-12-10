@@ -1,10 +1,17 @@
+"""Единый формат ошибок API по стандарту RFC 9457 (`application/problem+json`).
+
+Перехватывает `ServiceError`, `HTTPException`, ошибки валидации Pydantic, сбои БД
+и непредвиденные исключения, скрывает внутренние детали/SQL, а отказы доступа
+(401, 403, 429) записывает в журнал.
+"""
+
 import logging
 from http import HTTPStatus
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from services import ServiceError
+from services.errors import ServiceError
 from sqlalchemy.exc import OperationalError
 from starlette.exceptions import HTTPException
 

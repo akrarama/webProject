@@ -1,3 +1,4 @@
+/** Динамическая генерация Open Graph PNG-изображения (1200x630) для предпросмотра ссылки на курс. */
 import { ImageResponse } from "next/og";
 import { apiUrl } from "@/lib/dal";
 export const alt = "Каталог видеокурсов";

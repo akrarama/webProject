@@ -1,3 +1,6 @@
+/** Защитный proxy-слой Next.js (выполняется для страниц вне `/api/`, `_next/` и статики).
+ *  Формирует CSP с одноразовым nonce, задаёт заголовки безопасности (`nosniff`,
+ *  `Referrer-Policy`, HSTS в production) и перенаправляет гостей с закрытых маршрутов на `/login`. */
 import { NextResponse, type NextRequest } from "next/server";
 
 export function proxy(request: NextRequest) {

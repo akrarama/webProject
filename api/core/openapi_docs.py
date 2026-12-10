@@ -1,4 +1,9 @@
-"""Коды ошибок из матрицы доступа в документации Swagger."""
+"""Настройка OpenAPI/Swagger-схемы под контракт ошибок и потокового видео.
+
+Дополняет автогенерируемую схему FastAPI описанием `ProblemDetails`, кодами ошибок
+из матрицы прав доступа (`docs/ARCHITECTURE.md`) и бинарными ответами `video/mp4`
+и `video/webm` (200/206) для эндпоинта выдачи видео.
+"""
 
 from fastapi.openapi.utils import get_openapi
 

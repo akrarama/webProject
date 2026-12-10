@@ -1,8 +1,16 @@
+"""Middleware подсчёта числа SQL-запросов на один HTTP-запрос.
+
+Слушает событие SQLAlchemy `before_cursor_execute` через `ContextVar` и выставляет
+заголовок `X-SQL-Queries` в ответе. Нужен для контроля отсутствия проблемы N+1
+(в том числе проверяется автотестами в `check_all.py`).
+"""
+
 from contextvars import ContextVar
 
-from db import engine
 from fastapi import FastAPI, Request
 from sqlalchemy import event
+
+from core.db import engine
 
 # Один список виден и в задаче запроса, и в рабочих потоках FastAPI.
 current_count: ContextVar[list[int] | None] = ContextVar("sql_count", default=None)

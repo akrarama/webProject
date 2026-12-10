@@ -1,7 +1,12 @@
+/** Страница администратора `/admin/courses/[id]/lessons`: управление уроками и загрузкой видео курса. */
 import Link from "next/link";
 import { verifySession, data } from "@/lib/dal";
 import { AdminLesson, Course } from "@/lib/catalog";
-import { LessonEditor, LessonRow } from "@/components/AdminEditor";
+import { LessonEditor } from "@/components/admin/LessonEditor";
+import { Upload } from "@/components/admin/Upload";
+import { duration } from "@/lib/catalog";
+import ActionButton from "@/components/ActionButton";
+
 export default async function Lessons({
   params,
 }: {
@@ -44,5 +49,46 @@ export default async function Lessons({
         <p>Создайте урок, затем загрузите видео.</p>
       )}
     </>
+  );
+}
+
+function LessonRow({
+  courseId,
+  lesson,
+  max,
+}: {
+  courseId: string;
+  lesson: AdminLesson;
+  max: number;
+}) {
+  return (
+    <tr>
+      <td>
+        {lesson.position}. {lesson.title}
+        <p>
+          {duration(lesson.durationSeconds)} ·{" "}
+          {lesson.isPreview ? "Превью" : "По записи"}
+        </p>
+        <small>
+          {lesson.hasVideo
+            ? lesson.videoType + " · " + lesson.videoSize + " байт"
+            : "Нет видео"}
+        </small>
+      </td>
+      <td>
+        <details>
+          <summary>Редактировать</summary>
+          <LessonEditor courseId={courseId} lesson={lesson} />
+        </details>
+        <Upload lesson={lesson} max={max} />
+        <ActionButton
+          path={"/lessons/" + lesson.id}
+          method="DELETE"
+          confirmText="Удалить урок и видео?"
+        >
+          Удалить урок
+        </ActionButton>
+      </td>
+    </tr>
   );
 }

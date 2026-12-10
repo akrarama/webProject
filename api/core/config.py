@@ -1,3 +1,10 @@
+"""Конфигурация API через переменные окружения и файл `.env` (Pydantic Settings).
+
+Читает и валидирует параметры БД, JWT (`SECRET_KEY`, срок жизни токена),
+`FRONTEND_ORIGIN`, каталога видео, режима AI (`mock`/`live`), ключей OpenAI
+и учётных данных первого администратора. Экспортирует глобальный объект `settings`.
+"""
+
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit

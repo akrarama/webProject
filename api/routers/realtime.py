@@ -1,11 +1,19 @@
+"""Подсистема событий реального времени через одноразовые WebSocket-билеты.
+
+Выдаёт 30-секундный одноразовый билет (`POST /ws/ticket`), обслуживает подключение
+`WS /ws` с проверкой `Origin`, лимитом 5 сокетов на пользователя и ping/pong, а также
+экспортирует `broadcast` для рассылки обновлений лайков, записей и курсов.
+"""
+
 import json
 import secrets
 from time import monotonic
 
-from auth import CurrentUser
-from config import settings
+from core.config import settings
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
+
+from routers.auth import CurrentUser
 
 router = APIRouter(tags=["События"])
 tickets = {}

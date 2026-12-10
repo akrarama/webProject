@@ -1,3 +1,4 @@
+/** Страница просмотра урока `/courses/[id]/lessons/[lessonId]`: проверка доступа, плеер и отметка прогресса. */
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { backend, data, verifySession } from "@/lib/dal";

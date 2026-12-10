@@ -1,14 +1,20 @@
+"""REST-маршруты аутентификации и FastAPI-зависимости проверки прав доступа.
+
+Реализует `POST /auth/login` и `POST /auth/register`, а также зависимости
+`OptionalUser`, `CurrentUser` и `AdminUser` (читает актуальную роль из БД по `sub`
+из Bearer JWT) для роутеров `catalog`, `lessons`, `advisor`, `realtime` и `graphql`.
+"""
+
 from typing import Annotated
 
-import services
-from auth_service import InvalidCredentials, RateLimited, login_user
-from db import get_db
+from core.db import get_db
+from core.security import create_access_token, read_access_token
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jwt import InvalidTokenError
-from models import User
-from schemas import RegisterIn, Token
-from security import create_access_token, password_hash, read_access_token
+from models.catalog import User
+from models.schemas import RegisterIn, Token
+from services.auth import InvalidCredentials, RateLimited, login_user, register_user
 from sqlalchemy.orm import Session
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -18,6 +24,11 @@ SessionDep = Annotated[Session, Depends(get_db)]
 
 def unauthorized(detail: str) -> HTTPException:
     return HTTPException(401, detail, headers={"WWW-Authenticate": "Bearer"})
+
+
+def session_token(user: User, response: Response) -> Token:
+    response.headers["Cache-Control"] = "no-store"
+    return Token(access_token=create_access_token(user.id))
 
 
 @router.post("/login", response_model=Token)
@@ -34,8 +45,7 @@ def login(
         raise HTTPException(
             429, "Слишком много попыток", headers={"Retry-After": str(exc.retry_after)}
         ) from None
-    response.headers["Cache-Control"] = "no-store"
-    return Token(access_token=create_access_token(user.id))
+    return session_token(user, response)
 
 
 def get_optional_user(
@@ -81,8 +91,5 @@ AdminUser = Annotated[User, Depends(require_admin)]
 
 @router.post("/register", status_code=201, response_model=Token)
 def register(data: RegisterIn, db: SessionDep, response: Response):
-    user = services.register(
-        db, data.name, data.email, password_hash.hash(data.password)
-    )
-    response.headers["Cache-Control"] = "no-store"
-    return Token(access_token=create_access_token(user.id))
+    user = register_user(db, data.name, data.email, data.password)
+    return session_token(user, response)

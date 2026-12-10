@@ -1,3 +1,4 @@
+/** Статическая информационная страница `/about` с описанием учебного проекта. */
 import Link from "next/link";
 export default function About() {
   return (

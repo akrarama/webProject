@@ -1,4 +1,6 @@
 "use client";
+/** Интерактивный интерфейс AI-помощника: семантический поиск (`/search`),
+ *  рекомендации курсов (`/ai/recommend`) и ответы по каталогу (`/ai/ask`). */
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { request } from "@/lib/request";

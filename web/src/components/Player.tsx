@@ -1,4 +1,5 @@
 "use client";
+/** Видеоплеер урока: проигрывает поток `/api/lessons/{id}/video` (с поддержкой Range в браузере). */
 import { useState } from "react";
 export default function Player({ id }: { id: number }) {
   const [error, setError] = useState(false);
