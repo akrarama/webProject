@@ -12,7 +12,7 @@ from core.config import settings
 from graphql import GraphQLError
 from models.catalog import Course, Enrollment, Student
 from services import catalog as catalog_service
-from services.enrollments import can_access_student, enroll, enrollment_count
+from services.enrollments import can_access_student, enroll
 from services.errors import ServiceError
 from services.lessons import progress_for
 from sqlalchemy import select
@@ -27,7 +27,7 @@ from strawberry.permission import BasePermission
 from strawberry.types import Info
 
 from routers.graphql_context import get_context
-from routers.realtime import broadcast
+from routers.realtime import notify_course_liked, notify_enrollment_created
 
 
 def check_limit(limit: int) -> int:
@@ -246,11 +246,8 @@ class Mutation:
         # Следующее поле той же мутации должно увидеть новую запись.
         info.context.course_enrollments.clear_all()
         info.context.student_enrollments.clear_all()
-        await broadcast(
-            "enrollment.created",
-            input.course_id,
-            enrolled=enrollment_count(info.context.db, input.course_id),
-        )
+        count = await notify_enrollment_created(info.context.db, input.course_id)
+        info.context.counts.prime(input.course_id, count, force=True)
         return EnrollPayload(enrollment=enrollment)
 
     @strawberry.mutation(permission_classes=[IsAuthenticated])
@@ -260,7 +257,7 @@ class Mutation:
         except ServiceError as error:
             return LikePayload(user_errors=as_user_errors(error))
         info.context.courses.clear_all()
-        await broadcast("course.liked", id, likes=course.likes)
+        await notify_course_liked(id, course.likes)
         return LikePayload(course=course)
 
 
