@@ -1,3 +1,4 @@
+/** Страница `/favorites`: список отложенных курсов текущего студента и удаление из избранного. */
 import Link from "next/link";
 import { data, verifySession } from "@/lib/dal";
 import { Course } from "@/lib/catalog";

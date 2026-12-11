@@ -1,3 +1,4 @@
+/** Страница профиля `/account`: показывает e-mail, роль, ссылку в админку и кнопку выхода. */
 import Link from "next/link";
 import { verifySession } from "@/lib/dal";
 import { logout } from "./actions";

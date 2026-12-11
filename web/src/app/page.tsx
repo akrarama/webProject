@@ -1,3 +1,4 @@
+/** Главная страница (`/`) с кратким описанием и переходом в каталог курсов. */
 import Link from "next/link";
 export default function Home() {
   return (

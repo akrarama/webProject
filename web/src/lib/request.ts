@@ -1,3 +1,6 @@
+/** Клиентский HTTP-хелпер для запросов из браузера через BFF-прокси `/api/*`.
+ *  Отправляет JSON или `File` (видео), при `401` перенаправляет на `/login`,
+ *  а ошибки Problem Details преобразует в читаемые сообщения `Error`. */
 export function request<T = void>(
   path: string,
   method?: string,

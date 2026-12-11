@@ -1,3 +1,4 @@
+/** Серверная постраничная загрузка полного списка курсов (`/courses`) для админки и `sitemap.xml`. */
 import "server-only";
 import { apiUrl } from "./dal";
 import { Course } from "./catalog";

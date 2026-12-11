@@ -1,33 +1,12 @@
+/** Страница `/my-courses`: запрашивает записи и прогресс студента одним GraphQL-запросом без N+1. */
 import Link from "next/link";
 import ActionButton from "@/components/ActionButton";
-import { data, verifySession } from "@/lib/dal";
-type Entry = {
-  id: string;
-  enrolledAt: string;
-  course: { id: string; title: string };
-  progress: { percent: number; nextLessonId: number | null };
-};
+import { verifySession } from "@/lib/dal";
+import { getMyCourses } from "@/lib/my-courses";
+
 export default async function MyCourses() {
   const user = await verifySession("/my-courses");
-  const query =
-    "query MyCourses($id:ID!){student(id:$id){enrollments{id enrolledAt course{id title} progress{percent nextLessonId}}}}";
-  let entries: Entry[] = [];
-  if (user.studentId) {
-    const result = await data<{
-      data?: { student: { enrollments: Entry[] } };
-      errors?: unknown[];
-    }>("/graphql", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        query,
-        variables: { id: String(user.studentId) },
-      }),
-    });
-    if (result.errors || !result.data)
-      throw Error("Не удалось получить записи");
-    entries = result.data.student.enrollments;
-  }
+  const entries = await getMyCourses(user.studentId);
   return (
     <>
       <h1>Мои курсы</h1>

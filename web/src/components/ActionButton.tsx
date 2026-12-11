@@ -1,4 +1,6 @@
 "use client";
+/** Универсальная клиентская кнопка мутации (лайк, запись/отмена, избранное, отметка урока, удаление).
+ *  Отправляет запрос через `/api/*` и обновляет серверные данные текущей страницы (`router.refresh()`). */
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";

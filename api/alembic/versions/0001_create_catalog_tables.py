@@ -1,4 +1,4 @@
-"""create catalog tables
+"""Начальная миграция: создание базовых таблиц каталога (courses, students, enrollments).
 
 Revision ID: 0001
 Revises: 

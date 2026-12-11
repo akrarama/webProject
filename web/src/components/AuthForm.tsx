@@ -1,4 +1,5 @@
 "use client";
+/** Общая форма входа и регистрации, вызывающая Server Action `authenticate` с сохранением `next`. */
 import { useActionState } from "react";
 import Link from "next/link";
 import { authenticate } from "@/app/login/actions";

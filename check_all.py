@@ -1,4 +1,9 @@
-"""Приёмка development-стека. pip install httpx websockets"""
+"""Сквозной приёмочный тест запущенного development-стека (`python check_all.py`).
+
+Проверяет REST API, GraphQL (включая отсутствие N+1), WebSocket, mock-режим AI/поиска,
+загрузку и Range-отдачу видео, права доступа, защитные заголовки и SEO-маршруты.
+Требует внешних пакетов: `pip install httpx websockets`.
+"""
 
 import json
 import os
@@ -7,7 +12,7 @@ from contextlib import ExitStack
 from uuid import uuid4
 
 import httpx
-from websockets.exceptions import ConnectionClosed, InvalidStatus
+from websockets.exceptions import ConnectionClosed, InvalidStatus, WebSocketException
 from websockets.sync.client import connect
 
 API = os.getenv("API_URL", "http://localhost:8000").rstrip("/")
@@ -130,6 +135,15 @@ def ws_checks(token, course_id):
             except ConnectionClosed as exc:
                 code = exc.rcvd.code
             check("Пять соединений", code == 4429, code)
+        # Освобождаем очереди после широковещательного события.
+        json.loads(first.recv(timeout=2))
+        first.send(" " * 1025)
+        try:
+            first.recv(timeout=2)
+            code = 0
+        except ConnectionClosed as exc:
+            code = exc.rcvd.code
+        check("Размер входящего WS-сообщения", code == 1008, code)
         second.send('{"type":"unknown"}')
         try:
             second.recv(timeout=2)
@@ -139,7 +153,7 @@ def ws_checks(token, course_id):
         check("WS допускает только ping", code == 1008, code)
 
 
-def run(admin):
+def check_public_routes():
     routes = client.get("/openapi.json").json()["paths"]
     for path, operations in routes.items():
         example = re.sub(r"\{\w+\}", "1", path)
@@ -168,8 +182,11 @@ def run(admin):
         call("GET", "/courses?" + query, 422)
     call("PATCH", "/courses", 405)
     call("GET", "/courses/does-not-exist", 404)
+
+
+def check_accounts(admin):
     student, sid = register("-student")
-    other, other_id = register("-other")
+    other, _ = register("-other")
     ai_user, _ = register("-ai")
     email = prefix + "-student@example.test"
     for length in (14, 129):
@@ -209,6 +226,10 @@ def run(admin):
     call("GET", f"/students/{sid}/enrollments", 403, other)
     call("GET", "/enrollments", 403, student)
     call("GET", "/enrollments", 200, admin)
+    return student, sid, other, ai_user
+
+
+def create_test_course(admin, student):
     slug = prefix
     details = {
         "title": "Уроки Python",
@@ -229,7 +250,10 @@ def run(admin):
         "&lt;script&gt;catalogExample&lt;/script&gt;" in page.text,
         page.status_code,
     )
-    course = "/courses/" + slug
+    return body
+
+
+def check_upload(admin, student, other, course):
     lesson = {"title": "Первый урок", "durationSeconds": 5}
     row = call("POST", course + "/lessons", 201, admin, json=lesson).json()
     lesson_id = row["id"]
@@ -287,16 +311,25 @@ def run(admin):
     call("GET", path + "/video", 200, other)
     call("PUT", path + "/progress", 403, other, json={"completed": True})
     call("PUT", path + "/progress", 403, admin, json={"completed": True})
+    return path
+
+
+def check_enrollment(admin, student, other, sid, slug):
+    course = "/courses/" + slug
     call("POST", "/enrollments", 403, other, json={"courseId": slug, "studentId": sid})
-    new = call(
+    enrollment_id = call(
         "POST", "/enrollments", 201, student, json={"courseId": slug, "studentId": sid}
     ).json()["id"]
-    enrollments.append(new)
+    enrollments.append(enrollment_id)
     call(
         "POST", "/enrollments", 409, student, json={"courseId": slug, "studentId": sid}
     )
     call("DELETE", course, 409, admin)
-    call("DELETE", "/enrollments/" + str(new), 403, other)
+    call("DELETE", "/enrollments/" + str(enrollment_id), 403, other)
+    return enrollment_id
+
+
+def check_playback(student, course, path):
     for header in ("bytes=0-9", "bytes=46-", "bytes=-10"):
         part = call("GET", path + "/video", 206, student, headers={"Range": header})
         check(
@@ -322,7 +355,20 @@ def run(admin):
             progress["percent"],
         )
 
-    my_query = "query($id:ID!){student(id:$id){enrollments{id course{id title} progress{percent totalLessons nextLessonId}}}}"
+
+def check_graphql(admin, student, other, sid, body):
+    slug = body["id"]
+    my_query = """
+        query MyCourses($id: ID!) {
+            student(id: $id) {
+                enrollments {
+                    id
+                    course { id title }
+                    progress { percent totalLessons nextLessonId }
+                }
+            }
+        }
+    """
 
     def mine():
         res = graphql(my_query, student, {"id": str(sid)})
@@ -373,6 +419,9 @@ def run(admin):
             bool(graphql(query, admin).json().get("errors")),
             "отказ",
         )
+
+
+def check_favorites(admin, student, other, slug):
     call("PUT", "/favorites/" + slug, 204, student)
     call("PUT", "/favorites/" + slug, 204, student)
     check(
@@ -387,6 +436,11 @@ def run(admin):
     )
     call("DELETE", "/favorites/" + slug, 204, student)
     call("PUT", "/favorites/" + slug, 403, admin)
+
+
+def check_assistant(admin, student, ai_user, body):
+    slug = body["id"]
+    course = "/courses/" + slug
     hits = call("GET", course + "/similar?limit=2", 200).json()
     check(
         "Похожие исключают исходный курс",
@@ -394,13 +448,31 @@ def run(admin):
         len(hits),
     )
     call("GET", course + "/similar?limit=0", 422)
+    empty = call(
+        "POST",
+        "/ai/ask",
+        200,
+        student,
+        json={"question": "звездоплавание ксенобиология гравитоны антиматерия"},
+    ).json()
+    check(
+        "Вопрос вне каталога",
+        empty == {"answer": "В каталоге нет подходящих курсов", "sources": []},
+        len(empty["sources"]),
+    )
     word = "catalog" + uuid4().hex
     call(
         "PUT",
         course,
         200,
         admin,
-        json={**details, "title": word, "description": word + " " + word},
+        json={
+            "title": word,
+            "description": word + " " + word,
+            "credits": body["credits"],
+            "level": body["level"],
+            "isElective": body["isElective"],
+        },
     )
     found = call("GET", "/search", 200, student, params={"q": word, "limit": 2}).json()
     check(
@@ -413,18 +485,6 @@ def run(admin):
         "Источники RAG",
         slug in [h["courseId"] for h in answer["sources"]],
         len(answer["sources"]),
-    )
-    empty = call(
-        "POST",
-        "/ai/ask",
-        200,
-        student,
-        json={"question": "звездоплавание ксенобиология гравитоны антиматерия"},
-    ).json()
-    check(
-        "Вопрос вне каталога",
-        empty == {"answer": "В каталоге нет подходящих курсов", "sources": []},
-        len(empty["sources"]),
     )
     picks = call(
         "POST", "/ai/recommend", 200, student, json={"interests": "изучать Python"}
@@ -442,7 +502,9 @@ def run(admin):
     limited = call("POST", "/ai/ask", 429, ai_user, json={"question": "Python"})
     check("Общий лимит AI", "Retry-After" in limited.headers, limited.status_code)
 
-    ws_checks(student, slug)
+
+def check_web(slug, path):
+    course = "/courses/" + slug
     for route in ("/", "/login"):
         html = httpx.get(WEB + route)
         policy = html.headers.get("Content-Security-Policy", "")
@@ -480,9 +542,13 @@ def run(admin):
         "access-control-allow-origin" not in preflight.headers,
         preflight.status_code,
     )
-    call("DELETE", "/enrollments/" + str(new), 204, student)
-    enrollments.remove(new)
-    call("DELETE", "/enrollments/" + str(new), 404, student)
+
+
+def check_reenrollment(admin, student, sid, slug, path, enrollment_id):
+    course = "/courses/" + slug
+    call("DELETE", "/enrollments/" + str(enrollment_id), 204, student)
+    enrollments.remove(enrollment_id)
+    call("DELETE", "/enrollments/" + str(enrollment_id), 404, student)
     rejoined = call(
         "POST", "/enrollments", 201, student, json={"courseId": slug, "studentId": sid}
     ).json()["id"]
@@ -496,6 +562,24 @@ def run(admin):
     call("GET", path, 404, admin)
 
 
+def run(admin):
+    check_public_routes()
+    student, student_id, other, ai_user = check_accounts(admin)
+    course = create_test_course(admin, student)
+    slug = course["id"]
+    course_path = "/courses/" + slug
+    lesson_path = check_upload(admin, student, other, course_path)
+    enrollment_id = check_enrollment(admin, student, other, student_id, slug)
+
+    check_playback(student, course_path, lesson_path)
+    check_graphql(admin, student, other, student_id, course)
+    check_favorites(admin, student, other, slug)
+    check_assistant(admin, student, ai_user, course)
+    ws_checks(student, slug)
+    check_web(slug, lesson_path)
+    check_reenrollment(admin, student, student_id, slug, lesson_path, enrollment_id)
+
+
 if __name__ == "__main__":
     admin = None
     try:
@@ -507,7 +591,15 @@ if __name__ == "__main__":
         )
         admin = login.json()["access_token"]
         run(admin)
-    except Exception as exc:
+    except (
+        httpx.HTTPError,
+        WebSocketException,
+        OSError,
+        ValueError,
+        KeyError,
+        IndexError,
+        TypeError,
+    ) as exc:
         check(
             "Проверка завершилась с ошибкой",
             False,

@@ -1,3 +1,4 @@
+/** Корневой layout App Router (`force-dynamic`): задаёт общую навигацию, метаданные и подключает стили. */
 import type { Metadata } from "next";
 import Link from "next/link";
 import "./globals.css";

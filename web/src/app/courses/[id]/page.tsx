@@ -1,9 +1,20 @@
+/** Карточка курса `/courses/[id]`: SEO-метаданные, живые счётчики, запись/лайк/избранное, уроки и похожие курсы. */
 import Link from "next/link";
 import type { Metadata } from "next";
 import ActionButton from "@/components/ActionButton";
 import LiveCounts from "@/components/LiveCounts";
 import { apiUrl, currentUser, data } from "@/lib/dal";
 import { Course, duration, Hit, Lesson, Progress } from "@/lib/catalog";
+function lessonStatus(
+  lesson: Lesson,
+  progress: Progress | null,
+  canWatch: boolean,
+) {
+  if (progress?.completedLessonIds.includes(lesson.id)) return "✓ Пройден";
+  if (lesson.isPreview) return "Превью";
+  return canWatch ? "" : "🔒";
+}
+
 type Props = { params: Promise<{ id: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const res = await fetch(
@@ -35,6 +46,10 @@ export default async function CoursePage({ params }: Props) {
   ]);
   const record = records.find((r) => r.courseId === id);
   const saved = favorites.some((c) => c.id === id);
+  const canWatch = Boolean(record) || user?.role === "admin";
+  const publishedLessons = lessons.filter(
+    (lesson) => !("hasVideo" in lesson) || lesson.hasVideo,
+  );
   const login = "/login?next=" + encodeURIComponent(path);
   return (
     <>
@@ -92,25 +107,17 @@ export default async function CoursePage({ params }: Props) {
           )}
         </p>
       )}
-      {!lessons.length && <p>Уроки ещё готовятся.</p>}
+      {!publishedLessons.length && <p>Уроки ещё готовятся.</p>}
       <ol>
-        {lessons
-          .filter((l) => !("hasVideo" in l) || l.hasVideo)
-          .map((l) => (
-            <li key={l.id}>
-              <Link href={path + "/lessons/" + l.id}>
-                {l.position}. {l.title}
-              </Link>{" "}
-              · {duration(l.durationSeconds)}{" "}
-              {progress?.completedLessonIds.includes(l.id)
-                ? "✓ Пройден"
-                : !record && user?.role !== "admin" && !l.isPreview
-                  ? "🔒"
-                  : l.isPreview
-                    ? "Превью"
-                    : ""}
-            </li>
-          ))}
+        {publishedLessons.map((lesson) => (
+          <li key={lesson.id}>
+            <Link href={path + "/lessons/" + lesson.id}>
+              {lesson.position}. {lesson.title}
+            </Link>{" "}
+            · {duration(lesson.durationSeconds)}{" "}
+            {lessonStatus(lesson, progress, canWatch)}
+          </li>
+        ))}
       </ol>
       {similar.length > 0 && (
         <>

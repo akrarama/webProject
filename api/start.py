@@ -1,4 +1,10 @@
-"""Передаём секреты процессам через окружение. В образ они не попадают."""
+"""Entrypoint Docker-контейнера API: подготовка секретов, миграции и запуск сервера.
+
+В `development` при `GENERATE_LOCAL_SECRETS=1` создаёт/читает ключ подписи JWT
+в `/data/private/signing-key` и подставляет пароль БД из `/run/catalog/db-password`.
+Затем применяет `alembic upgrade head`, запускает `services.bootstrap` и `uvicorn main:app`
+(а при иной команде, например `alembic check`, передаёт ей управление через `os.execvp`).
+"""
 
 import os
 import secrets
@@ -24,7 +30,7 @@ if len(sys.argv) > 1 and sys.argv[1] != "serve":
     os.execvp(sys.argv[1], sys.argv[1:])
 
 subprocess.run(["alembic", "upgrade", "head"], check=True)
-subprocess.run([sys.executable, "bootstrap.py"], check=True)
+subprocess.run([sys.executable, "-m", "services.bootstrap"], check=True)
 # Uvicorn не журналирует адрес рукопожатия с одноразовым билетом.
 os.execlp(
     "uvicorn",
