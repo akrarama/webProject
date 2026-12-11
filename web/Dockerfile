@@ -1,3 +1,4 @@
+# Многоэтапная сборка Docker-образа фронтенда на Next.js (режим standalone под пользователем `node`).
 FROM node:24-bookworm-slim AS build
 WORKDIR /app
 COPY package*.json ./

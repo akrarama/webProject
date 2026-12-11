@@ -1,4 +1,6 @@
 #!/bin/sh
+# Entrypoint контейнера PostgreSQL: задаёт или генерирует локальный пароль БД в общий том `/run/catalog`
+# и передаёт его через POSTGRES_PASSWORD_FILE до запуска штатного `docker-entrypoint.sh`.
 set -eu
 # Создаём пароль один раз в томе, доступном только db и api.
 if [ -n "${POSTGRES_PASSWORD:-}" ]; then

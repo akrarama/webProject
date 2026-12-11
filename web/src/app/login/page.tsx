@@ -1,3 +1,4 @@
+/** Страница входа `/login`: перенаправляет уже вошедших и рендерит `AuthForm` с безопасным `next`. */
 import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/AuthForm";
 import { currentUser } from "@/lib/dal";

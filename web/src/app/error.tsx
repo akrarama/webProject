@@ -1,4 +1,5 @@
 "use client";
+/** Глобальная граница ошибок Next.js App Router: показывает сообщение о недоступности и кнопку повтора. */
 export default function ErrorPage({ retry }: { retry: () => void }) {
   return (
     <section className="panel">

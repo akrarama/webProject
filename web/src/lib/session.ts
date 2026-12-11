@@ -1,3 +1,4 @@
+/** Серверное управление httpOnly-cookie `session` с JWT-токеном доступа (`saveToken`, `readToken`, `deleteSession`). */
 import "server-only";
 import { cookies } from "next/headers";
 

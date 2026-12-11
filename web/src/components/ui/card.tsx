@@ -1,3 +1,4 @@
+/** Набор UI-компонентов карточки из шаблона `shadcn/ui` (в текущих страницах не используется). */
 import type { ComponentProps } from "react";
 import { cn } from "cn";
 

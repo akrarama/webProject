@@ -1,10 +1,16 @@
+"""Конфигурация окружения миграций Alembic для SQLAlchemy.
+
+Импортирует пакет `models`, чтобы `Base.metadata` содержал актуальную схему
+всех таблиц при `alembic check` и автогенерации миграций, и берёт URL БД
+из `core.config.settings.database_url`.
+"""
+
 from logging.config import fileConfig
 
-import learning_models  # noqa: F401
-import models  # noqa: F401 - Загружает таблицы в Base.metadata для autogenerate.
+import models  # noqa: F401 - Загружает все таблицы в Base.metadata для autogenerate.
 from alembic import context
-from config import settings
-from db import Base
+from core.config import settings
+from core.db import Base
 from sqlalchemy import create_engine, pool
 
 config = context.config

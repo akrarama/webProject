@@ -1,3 +1,4 @@
+/** Страница `/assistant`: требует входа и рендерит клиентский компонент AI-помощника. */
 import { verifySession } from "@/lib/dal";
 import Assistant from "@/components/Assistant";
 export default async function AssistantPage() {

@@ -1,3 +1,4 @@
+/** Страница регистрации `/register`: рендерит `AuthForm` в режиме создания аккаунта. */
 import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/AuthForm";
 import { currentUser } from "@/lib/dal";

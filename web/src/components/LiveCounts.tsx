@@ -1,4 +1,6 @@
 "use client";
+/** Счётчики лайков и записей на карточке курса с живым обновлением по WebSocket.
+ *  Для вошедших запрашивает одноразовый `/ws/ticket`, переподключается с backoff и сверяет состояние. */
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Course } from "@/lib/catalog";

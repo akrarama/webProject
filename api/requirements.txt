@@ -1,3 +1,4 @@
+# Зафиксированные Python-зависимости API: FastAPI, SQLAlchemy/Alembic, Strawberry GraphQL, PyJWT, pwdlib (Argon2) и OpenAI SDK.
 fastapi==0.165.1
 starlette==1.10.0
 uvicorn[standard]==0.55.0

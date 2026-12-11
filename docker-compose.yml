@@ -1,3 +1,5 @@
+# Оркестрация стека проекта: PostgreSQL 18 (db), FastAPI (api) и Next.js (web),
+# а также именованные тома для данных БД, закрытого хранилища видео, ключей и учётных данных.
 services:
   db:
     image: postgres:18-bookworm

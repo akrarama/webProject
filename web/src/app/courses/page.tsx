@@ -1,3 +1,4 @@
+/** Публичная страница каталога `/courses`: загружает первую порцию курсов и избранное студента. */
 import Catalog from "@/components/Catalog";
 import { backend, currentUser, data } from "@/lib/dal";
 import type { Course } from "@/lib/catalog";

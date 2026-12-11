@@ -1,4 +1,6 @@
 "use client";
+/** Клиентский каталог курсов с фильтрами (уровень, тип), сортировкой и пагинацией.
+ *  Начальный набор получает от сервера, а при смене параметров запрашивает `GET /courses` напрямую у API. */
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Course, duration } from "@/lib/catalog";
