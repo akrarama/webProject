@@ -421,6 +421,36 @@ def check_graphql(admin, student, other, sid, body):
         )
 
 
+def check_graphql_enrollment_count(admin, course, student_id, other_id):
+    course_id = course["id"] + "-count"
+    call("POST", "/courses", 201, admin, json={**course, "id": course_id})
+    courses.append(course_id)
+
+    # Оба поля выполняются по порядку и используют один кэш GraphQL.
+    mutation = """
+        mutation EnrollTwice($first: EnrollInput!, $second: EnrollInput!) {
+            first: enroll(input: $first) {
+                enrollment { id course { enrolledCount } }
+            }
+            second: enroll(input: $second) {
+                enrollment { id course { enrolledCount } }
+            }
+        }
+    """
+    variables = {
+        "first": {"courseId": course_id, "studentId": str(student_id)},
+        "second": {"courseId": course_id, "studentId": str(other_id)},
+    }
+    result = graphql(mutation, admin, variables).json()
+    counts = []
+    for field in ("first", "second"):
+        row = result["data"][field]["enrollment"]
+        if row:
+            enrollments.append(row["id"])
+            counts.append(row["course"]["enrolledCount"])
+    check("GraphQL обновляет enrolledCount после каждой записи", counts == [1, 2], counts)
+
+
 def check_favorites(admin, student, other, slug):
     call("PUT", "/favorites/" + slug, 204, student)
     call("PUT", "/favorites/" + slug, 204, student)
@@ -578,6 +608,8 @@ def run(admin):
     ws_checks(student, slug)
     check_web(slug, lesson_path)
     check_reenrollment(admin, student, student_id, slug, lesson_path, enrollment_id)
+    other_id = call("GET", "/me", 200, other).json()["studentId"]
+    check_graphql_enrollment_count(admin, course, student_id, other_id)
 
 
 if __name__ == "__main__":

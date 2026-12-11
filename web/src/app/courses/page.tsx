@@ -1,9 +1,10 @@
 /** Публичная страница каталога `/courses`: загружает первую порцию курсов и избранное студента. */
 import Catalog from "@/components/Catalog";
 import { backend, currentUser, data } from "@/lib/dal";
-import type { Course } from "@/lib/catalog";
+import { CATALOG_PAGE_SIZE, type Course } from "@/lib/catalog";
+
 export default async function Courses() {
-  const res = await backend("/courses?page_size=9");
+  const res = await backend(`/courses?page_size=${CATALOG_PAGE_SIZE}`);
   if (!res.ok) throw Error("Каталог недоступен");
   const user = await currentUser();
   const favorites =

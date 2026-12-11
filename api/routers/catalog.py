@@ -72,7 +72,7 @@ def get_course(course_id: str, db: SessionDep):
 @router.post("/courses/{course_id}/like", response_model=CourseOut)
 async def like_course(course_id: str, db: SessionDep, user: CurrentUser):
     course = catalog.like_course(db, course_id)
-    await realtime.broadcast("course.liked", course_id, likes=course.likes)
+    await realtime.notify_course_liked(course_id, course.likes)
     return catalog.course_detail(db, course_id)
 
 
@@ -113,11 +113,7 @@ def require_owner(user, student_id):
 async def create_enrollment(data: EnrollmentIn, db: SessionDep, user: CurrentUser):
     require_owner(user, data.student_id)
     row = enrollments.enroll(db, data.course_id, data.student_id)
-    await realtime.broadcast(
-        "enrollment.created",
-        data.course_id,
-        enrolled=enrollments.enrollment_count(db, data.course_id),
-    )
+    await realtime.notify_enrollment_created(db, data.course_id)
     return row
 
 

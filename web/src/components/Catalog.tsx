@@ -3,7 +3,7 @@
  *  Начальный набор получает от сервера, а при смене параметров запрашивает `GET /courses` напрямую у API. */
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Course, duration } from "@/lib/catalog";
+import { CATALOG_PAGE_SIZE, duration, type Course } from "@/lib/catalog";
 
 export default function Catalog({
   initial,
@@ -16,6 +16,7 @@ export default function Catalog({
 }) {
   const [items, setItems] = useState(initial);
   const [total, setTotal] = useState(count);
+  const totalPages = Math.max(1, Math.ceil(total / CATALOG_PAGE_SIZE));
   const [query, setQuery] = useState({
     level: "",
     elective: "",
@@ -37,7 +38,7 @@ export default function Catalog({
       setError("");
       const params = new URLSearchParams({
         page: String(query.page),
-        page_size: "9",
+        page_size: String(CATALOG_PAGE_SIZE),
         sort: query.sort,
       });
       if (query.level) params.set("level", query.level);
@@ -131,10 +132,10 @@ export default function Catalog({
           Назад
         </button>
         <span>
-          Страница {query.page} из {Math.max(1, Math.ceil(total / 9))}
+          Страница {query.page} из {totalPages}
         </span>
         <button
-          disabled={busy || query.page * 9 >= total}
+          disabled={busy || query.page >= totalPages}
           onClick={() => change({ page: query.page + 1 })}
         >
           Далее

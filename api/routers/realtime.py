@@ -12,6 +12,8 @@ from time import monotonic
 from core.config import settings
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
+from services.enrollments import enrollment_count
+from sqlalchemy.orm import Session
 
 from routers.auth import CurrentUser
 
@@ -42,6 +44,16 @@ async def broadcast(kind, course_id, **counts):
             await socket.send_json(event)
         except (OSError, RuntimeError, WebSocketDisconnect):
             clients.pop(socket, None)
+
+
+async def notify_enrollment_created(db: Session, course_id: str) -> int:
+    count = enrollment_count(db, course_id)
+    await broadcast("enrollment.created", course_id, enrolled=count)
+    return count
+
+
+async def notify_course_liked(course_id: str, likes: int) -> None:
+    await broadcast("course.liked", course_id, likes=likes)
 
 
 @router.websocket("/ws")
