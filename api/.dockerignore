@@ -4,3 +4,6 @@ __pycache__
 **/__pycache__
 .venv
 .ruff_cache
+*.pyc
+.pytest_cache
+.coverage
