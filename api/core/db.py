@@ -9,10 +9,9 @@ from collections.abc import Iterator
 from datetime import datetime
 from typing import ClassVar
 
+from core.config import settings
 from sqlalchemy import DateTime, MetaData, Text, create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
-
-from core.config import settings
 
 engine = create_engine(settings.database_url, echo=settings.sql_echo)
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
