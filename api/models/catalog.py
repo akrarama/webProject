@@ -69,7 +69,7 @@ class Student(Base):
     )
 
 
-cclass Enrollment(Base):
+class Enrollment(Base):
     __tablename__ = "enrollments"
     __table_args__ = (
         UniqueConstraint("course_id", "student_id"),
@@ -87,7 +87,6 @@ cclass Enrollment(Base):
 
     course: Mapped[Course] = relationship(back_populates="enrollments")
     student: Mapped[Student] = relationship(back_populates="enrollments")
-
 
 class User(Base):
     __tablename__ = "users"
