@@ -16,8 +16,11 @@ from core.config import settings
 
 engine = create_engine(
     settings.database_url,
-    echo=settings.sql_echo,
+    echo=settings.sql_echo and settings.env == "development",
     pool_pre_ping=True,
+    hide_parameters=True,
+    pool_timeout=5,
+    connect_args={"connect_timeout": 5},
 )
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
 
