@@ -4,8 +4,10 @@ import { verifySession, data } from "@/lib/dal";
 import { AdminLesson, Course } from "@/lib/catalog";
 import { LessonEditor } from "@/components/admin/LessonEditor";
 import { Upload } from "@/components/admin/Upload";
-import { duration } from "@/lib/catalog";
+import { duration, fileSize } from "@/lib/catalog";
 import ActionButton from "@/components/ActionButton";
+
+export const metadata = { title: "Уроки курса" };
 
 export default async function Lessons({
   params,
@@ -27,10 +29,14 @@ export default async function Lessons({
         <LessonEditor courseId={id} />
       </details>
       {lessons.length ? (
-        <table>
+        <table className="lessons">
           <thead>
             <tr>
-              <th>Урок</th>
+              <th>№</th>
+              <th>Название</th>
+              <th>Длительность</th>
+              <th>Видео</th>
+              <th>Доступ</th>
               <th>Управление</th>
             </tr>
           </thead>
@@ -63,19 +69,16 @@ function LessonRow({
 }) {
   return (
     <tr>
-      <td>
-        {lesson.position}. {lesson.title}
-        <p>
-          {duration(lesson.durationSeconds)} ·{" "}
-          {lesson.isPreview ? "Превью" : "По записи"}
-        </p>
-        <small>
-          {lesson.hasVideo
-            ? lesson.videoType + " · " + lesson.videoSize + " байт"
-            : "Нет видео"}
-        </small>
+      <td data-label="№">{lesson.position}</td>
+      <td data-label="Название">{lesson.title}</td>
+      <td data-label="Длительность">{duration(lesson.durationSeconds)}</td>
+      <td data-label="Видео">
+        {lesson.hasVideo
+          ? lesson.videoType + " · " + fileSize(lesson.videoSize ?? 0)
+          : "Нет видео"}
       </td>
-      <td>
+      <td data-label="Доступ">{lesson.isPreview ? "Превью" : "По записи"}</td>
+      <td data-label="Управление">
         <details>
           <summary>Редактировать</summary>
           <LessonEditor courseId={courseId} lesson={lesson} />
