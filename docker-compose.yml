@@ -15,14 +15,17 @@ services:
       - credentials:/run/catalog
       - ./docker/db-start.sh:/init/catalog.sh:ro
     healthcheck:
-      test: [CMD-SHELL, pg_isready -U catalog -d catalog]
+      test: [CMD-SHELL, pg_isready -h 127.0.0.1 -U catalog -d catalog]
       interval: 3s
       timeout: 3s
       retries: 30
   api:
-    build: ./api
+    build:
+      context: ./api
+      args:
+        VIDEO_DIR: ${VIDEO_DIR:-/data/videos}
     env_file: .env
-    ports: ["8000:8000"]
+    ports: ["${BIND_ADDRESS:-0.0.0.0}:8000:8000"]
     volumes:
       - videos:${VIDEO_DIR:-/data/videos}
       - credentials:/run/catalog:ro
@@ -46,7 +49,7 @@ services:
       MAX_VIDEO_MB: ${MAX_VIDEO_MB:-50}
       ACCESS_TOKEN_MINUTES: ${ACCESS_TOKEN_MINUTES:-15}
       ENV: ${ENV:?}
-    ports: ["3000:3000"]
+    ports: ["${BIND_ADDRESS:-0.0.0.0}:3000:3000"]
     depends_on:
       api: {condition: service_healthy}
     healthcheck:

@@ -1,0 +1,8 @@
+# Замените оба домена и запустите Caddy на том же сервере, что и Compose.
+courses.example.org {
+    reverse_proxy 127.0.0.1:3000
+}
+
+api.courses.example.org {
+    reverse_proxy 127.0.0.1:8000
+}

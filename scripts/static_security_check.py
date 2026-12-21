@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import ast
+import os
 import re
 import subprocess
 import sys
@@ -17,14 +18,27 @@ problems: list[str] = []
 
 def files(pattern: str):
     # Проверяем рабочие файлы проекта, пропуская зависимости и локальные секреты из .gitignore.
-    output = subprocess.check_output(
-        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
-        cwd=ROOT,
-    )
-    for name in output.decode().split("\0"):
-        path = ROOT / name
-        if name and path.is_file() and path.match(pattern):
+    if (ROOT / ".git").exists():
+        output = subprocess.check_output(
+            ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+            cwd=ROOT,
+        )
+        names = (ROOT / n for n in output.decode().split("\0") if n)
+    else:
+        # ZIP без .git. Не заходим в установленные зависимости и локальные сборки.
+        names = archive_files()
+    for path in names:
+        if path.is_file() and not path.is_symlink() and path.match(pattern):
             yield path
+
+
+def archive_files():
+    skip = {".git", ".next", "node_modules", ".venv", "venv", "__pycache__", ".ruff_cache"}
+    for directory, folders, names in os.walk(ROOT):
+        folders[:] = [d for d in folders if d not in skip]
+        for name in names:
+            if not name.startswith(".env") or name == ".env.example":
+                yield Path(directory) / name
 
 
 def _dynamic(node: ast.AST) -> bool:
@@ -42,7 +56,8 @@ def check_sql_injection() -> None:  # SEC-04
             continue
         try:
             tree = ast.parse(path.read_text(encoding="utf-8"))
-        except SyntaxError:
+        except SyntaxError as exc:
+            problems.append(f"{path}:{exc.lineno}: {exc.msg}")
             continue
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call) or not node.args:
@@ -109,6 +124,8 @@ def check_secrets() -> None:  # SEC-10
 
 
 if __name__ == "__main__":
+    if not (ROOT / ".git").exists():
+        print("ZIP без .git — проверяются файлы проекта, история Git недоступна.")
     check_sql_injection()
     check_xss()
     check_secrets()
