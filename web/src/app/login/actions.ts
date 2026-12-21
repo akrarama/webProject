@@ -4,14 +4,23 @@
 import { redirect } from "next/navigation";
 import { apiUrl } from "@/lib/dal";
 import { safeNext } from "@/lib/catalog";
+import { type FieldErrors, readProblem } from "@/lib/problem";
 import { saveToken } from "@/lib/session";
+
+export type AuthState = {
+  message: string;
+  fields: FieldErrors;
+  // React очищает форму после действия, поэтому введённое возвращаем. Пароль не возвращаем.
+  email: string;
+  name: string;
+};
 
 export async function authenticate(
   register: boolean,
   next: string,
-  _: string,
+  _: AuthState,
   form: FormData,
-) {
+): Promise<AuthState> {
   const email = String(form.get("email") || "");
   const password = String(form.get("password") || "");
   const name = String(form.get("name") || "");
@@ -29,17 +38,27 @@ export async function authenticate(
       },
     );
   } catch {
-    return "Сервис входа временно недоступен";
+    return {
+      message: "Сервис входа временно недоступен",
+      fields: {},
+      email,
+      name,
+    };
   }
   if (!response.ok) {
-    const problem = await response.json();
-    return (problem.errors
-      ?.map(
-        (e: { field: string; message: string }) => e.field + " — " + e.message,
-      )
-      .join(", ") ||
-      problem.detail ||
-      "Ошибка входа") as string;
+    const { message, fields } = await readProblem(response, "Ошибка входа");
+    const wait = Math.ceil(Number(response.headers.get("retry-after")) / 60);
+    return {
+      message:
+        response.status === 401
+          ? "Неверная почта или пароль"
+          : response.status === 429 && wait > 0
+            ? `Слишком много попыток. Повторите через ${wait} мин.`
+            : message,
+      fields,
+      email,
+      name,
+    };
   }
   await saveToken((await response.json()).access_token);
   redirect(safeNext(next));

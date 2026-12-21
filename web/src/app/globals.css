@@ -280,3 +280,6 @@ progress {
 li {
   padding: 0.35rem 0;
 }
+[aria-invalid="true"] {
+  border-color: #9b241e !important;
+}
