@@ -2,6 +2,7 @@
 
 import { request } from "@/lib/request";
 import { useAdminForm } from "./useAdminForm";
+import { Field } from "@/components/Field";
 import type { Course } from "@/lib/catalog";
 import { TitleAndDescription } from "./TitleAndDescription";
 
@@ -24,32 +25,40 @@ export function CourseEditor({ course }: { course?: Course }) {
     }
   }
 
-  const { submit, busy, error } = useAdminForm(save, !course);
+  const { submit, busy, error, fields } = useAdminForm(save, !course);
   return (
     <form onSubmit={submit}>
       {!course && (
-        <label>
-          Идентификатор курса
-          <input
-            name="id"
-            required
-            pattern="[a-z0-9]+(-[a-z0-9]+)*"
-            maxLength={64}
-            placeholder="web-design"
-          />
-        </label>
+        <Field
+          label="Идентификатор курса"
+          hint="Строчные латинские буквы, цифры и дефис. Потом изменить нельзя"
+          error={fields.id}
+        >
+          {(props) => (
+            <input
+              {...props}
+              name="id"
+              required
+              pattern="[a-z0-9]+(-[a-z0-9]+)*"
+              maxLength={64}
+              placeholder="web-design"
+            />
+          )}
+        </Field>
       )}
-      <TitleAndDescription values={course} />
-      <label>
-        Кредиты
-        <input
-          name="credits"
-          type="number"
-          min="1"
-          required
-          defaultValue={course?.credits || 3}
-        />
-      </label>
+      <TitleAndDescription values={course} errors={fields} />
+      <Field label="Кредиты" error={fields.credits}>
+        {(props) => (
+          <input
+            {...props}
+            name="credits"
+            type="number"
+            min="1"
+            required
+            defaultValue={course?.credits || 3}
+          />
+        )}
+      </Field>
       <label>
         Уровень
         <select name="level" defaultValue={course?.level || "beginner"}>

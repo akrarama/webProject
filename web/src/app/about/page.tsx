@@ -1,5 +1,7 @@
 /** Статическая информационная страница `/about` с описанием учебного проекта. */
 import Link from "next/link";
+export const metadata = { title: "О проекте" };
+
 export default function About() {
   return (
     <section className="panel">

@@ -6,6 +6,8 @@ import type { Course } from "@/lib/catalog";
 import ActionButton from "@/components/ActionButton";
 
 import { allCourses } from "@/lib/pages";
+export const metadata = { title: "Управление курсами" };
+
 export default async function Admin() {
   await verifySession("/admin/courses", "admin");
   const courses = await allCourses();

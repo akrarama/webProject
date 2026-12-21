@@ -4,6 +4,8 @@ import ActionButton from "@/components/ActionButton";
 import { verifySession } from "@/lib/dal";
 import { getMyCourses } from "@/lib/my-courses";
 
+export const metadata = { title: "Мои курсы" };
+
 export default async function MyCourses() {
   const user = await verifySession("/my-courses");
   const entries = await getMyCourses(user.studentId);
@@ -23,7 +25,12 @@ export default async function MyCourses() {
           <p>
             Дата записи · {new Date(enrolledAt).toLocaleDateString("ru-RU")}
           </p>
-          <progress max="100" value={progress.percent} /> {progress.percent}%
+          <progress
+            aria-label={"Прогресс курса «" + course.title + "»"}
+            max="100"
+            value={progress.percent}
+          />{" "}
+          {progress.percent}%
           <div className="controls">
             {progress.nextLessonId && (
               <Link

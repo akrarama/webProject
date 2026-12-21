@@ -2,7 +2,7 @@ name: Catalog CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, feat/docker]
 jobs:
   catalog:
     runs-on: ubuntu-latest

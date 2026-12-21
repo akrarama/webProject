@@ -3,6 +3,8 @@ import Link from "next/link";
 import { data, verifySession } from "@/lib/dal";
 import { Course } from "@/lib/catalog";
 import ActionButton from "@/components/ActionButton";
+export const metadata = { title: "Избранное" };
+
 export default async function Favorites() {
   const user = await verifySession("/favorites");
   const items =

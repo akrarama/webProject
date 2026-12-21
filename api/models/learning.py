@@ -37,8 +37,10 @@ class Lesson(Base):
             "num_nonnulls(video_key, video_type, video_size) IN (0, 3)", name="video"
         ),
         CheckConstraint(
-            "video_size > 0 AND video_type IN ('mp4', 'webm')", name="format"
-        ),
+    "(video_key IS NULL AND video_type IS NULL AND video_size IS NULL) "
+    "OR (video_size > 0 AND video_type IN ('mp4', 'webm'))",
+    name="format",
+),
         Index("lessons_course_id_position_idx", "course_id", "position"),
     )
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)

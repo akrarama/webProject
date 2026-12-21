@@ -71,7 +71,10 @@ class Student(Base):
 
 class Enrollment(Base):
     __tablename__ = "enrollments"
-    __table_args__ = (UniqueConstraint("course_id", "student_id"),)
+    __table_args__ = (
+        UniqueConstraint("course_id", "student_id"),
+        Index("enrollments_course_id_idx", "course_id"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     course_id: Mapped[str] = mapped_column(
