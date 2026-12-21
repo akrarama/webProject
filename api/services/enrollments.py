@@ -51,7 +51,9 @@ def student_or_fail(db: Session, student_id: int) -> Student:
     return result
 
 
-def enrollment_details(db: Session, student_id: int | None = None):
+def enrollment_details(
+    db: Session, offset: int, size: int, *, student_id: int | None = None
+):
     stmt = (
         select(
             Enrollment.id,
@@ -68,4 +70,4 @@ def enrollment_details(db: Session, student_id: int | None = None):
 
     if student_id is not None:
         stmt = stmt.where(Enrollment.student_id == student_id)
-    return db.execute(stmt).all()
+    return db.execute(stmt.offset(offset).limit(size)).all()

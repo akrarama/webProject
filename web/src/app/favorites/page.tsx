@@ -1,14 +1,22 @@
 /** Страница `/favorites`: список отложенных курсов текущего студента и удаление из избранного. */
 import Link from "next/link";
-import { data, verifySession } from "@/lib/dal";
+import { allRows, verifySession } from "@/lib/dal";
 import { Course } from "@/lib/catalog";
 import ActionButton from "@/components/ActionButton";
+
 export const metadata = { title: "Избранное" };
 
 export default async function Favorites() {
   const user = await verifySession("/favorites");
-  const items =
-    user.role === "student" ? await data<Course[]>("/favorites") : [];
+  if (user.role !== "student")
+    return (
+      <section className="panel">
+        <h1>Недостаточно прав</h1>
+        <p role="alert">Избранное доступно студентам.</p>
+        <Link href="/courses">Перейти в каталог</Link>
+      </section>
+    );
+  const items = await allRows<Course>("/favorites");
   return (
     <>
       <h1>Избранное</h1>

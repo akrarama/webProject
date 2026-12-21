@@ -23,9 +23,11 @@ from models.schemas import (
 from services import advisor as advisor_service
 from services import catalog, enrollments
 from sqlalchemy import select
+from starlette.concurrency import run_in_threadpool
 
 from routers import realtime
 from routers.auth import AdminUser, CurrentUser, SessionDep
+from routers.paging import Page
 
 router = APIRouter()
 
@@ -46,7 +48,7 @@ def me(user: CurrentUser, response: Response):
 def list_courses(
     db: SessionDep,
     response: Response,
-    page: Annotated[int, Query(ge=1)] = 1,
+    page: Annotated[int, Query(ge=1, le=2**63 // 100)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
     is_elective: bool | None = None,
     level: Literal["beginner", "intermediate", "advanced"] | None = None,
@@ -88,8 +90,8 @@ async def edit_course(
     course_id: str, data: CourseEdit, db: SessionDep, user: AdminUser
 ):
     course = catalog.save_course(db, data, course_id)
-    advisor_service.update_index(db, course)
     await realtime.broadcast("course.updated", course_id)
+    await run_in_threadpool(advisor_service.update_index, db, course)
     return catalog.course_detail(db, course_id)
 
 
@@ -128,8 +130,8 @@ async def cancel(enrollment_id: int, db: SessionDep, user: CurrentUser):
 
 
 @router.get("/enrollments", response_model=list[EnrollmentDetail])
-def list_enrollments(db: SessionDep, user: AdminUser):
-    return enrollments.enrollment_details(db)
+def list_enrollments(db: SessionDep, user: AdminUser, page: Page):
+    return enrollments.enrollment_details(db, *page)
 
 
 @router.get("/students/{student_id}", response_model=StudentOut)
@@ -139,15 +141,15 @@ def student(student_id: int, db: SessionDep, user: CurrentUser):
 
 
 @router.get("/students/{student_id}/enrollments", response_model=list[EnrollmentDetail])
-def student_enrollments(student_id: int, db: SessionDep, user: CurrentUser):
+def student_enrollments(student_id: int, db: SessionDep, user: CurrentUser, page: Page):
     require_owner(user, student_id)
     enrollments.student_or_fail(db, student_id)
-    return enrollments.enrollment_details(db, student_id)
+    return enrollments.enrollment_details(db, *page, student_id=student_id)
 
 
 @router.get("/stats/courses", response_model=list[CourseStats])
-def course_stats(db: SessionDep):
-    return catalog.course_stats(db)
+def course_stats(db: SessionDep, page: Page):
+    return catalog.course_stats(db, *page)
 
 
 def student_key(user):
@@ -157,8 +159,8 @@ def student_key(user):
 
 
 @router.get("/favorites", response_model=list[CourseOut])
-def favorites(db: SessionDep, user: CurrentUser):
-    return catalog.favorites(db, student_key(user))
+def favorites(db: SessionDep, user: CurrentUser, page: Page):
+    return catalog.favorites(db, student_key(user), *page)
 
 
 @router.put("/favorites/{course_id}", status_code=204)

@@ -47,3 +47,13 @@ export async function data<T>(path: string, init?: RequestInit): Promise<T> {
   if (!res.ok) throw Error("Данные временно недоступны");
   return res.json();
 }
+
+// Для списков без X-Total-Count запрашиваем следующую порцию только при полной странице.
+export async function allRows<T>(path: string): Promise<T[]> {
+  const rows: T[] = [];
+  for (let page = 1; ; page++) {
+    const batch = await data<T[]>(path + "?page_size=100&page=" + page);
+    rows.push(...batch);
+    if (batch.length < 100) return rows;
+  }
+}

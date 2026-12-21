@@ -12,7 +12,8 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from services.errors import ServiceError
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import InterfaceError, OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 from starlette.exceptions import HTTPException
 
 log = logging.getLogger("catalog")
@@ -79,11 +80,17 @@ def install(app: FastAPI):
             request, 422, "validation-error", "Проверьте поля формы", errors=errors
         )
 
+    @app.exception_handler(PoolTimeout)
+    @app.exception_handler(InterfaceError)
     @app.exception_handler(OperationalError)
     async def offline(request: Request, exc):
         return problem(request, 503, "database-unavailable", "База временно недоступна")
 
-    @app.exception_handler(Exception)
-    async def unexpected(request: Request, exc):
-        log.error("request failed: %s", type(exc).__name__)
-        return problem(request, 500, "internal-error", "Внутренняя ошибка")
+    # Не передаём исключение в Uvicorn, который пишет полный traceback и SQL.
+    @app.middleware("http")
+    async def unexpected(request: Request, call_next):
+        try:
+            return await call_next(request)
+        except Exception as exc:  # noqa: BLE001 - последний рубеж HTTP без вывода внутренней ошибки.
+            log.error("request failed: %s", type(exc).__name__)
+            return problem(request, 500, "internal-error", "Внутренняя ошибка")

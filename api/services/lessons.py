@@ -22,13 +22,15 @@ def find_lesson(db: Session, lesson_id: int, *, lock: bool = False) -> Lesson:
 
 
 def list_lessons(
-    db: Session, course_id: str, *, include_drafts: bool
+    db: Session, course_id: str, offset: int, size: int, *, include_drafts: bool
 ) -> Sequence[Lesson]:
     course_or_fail(db, course_id)
     stmt = select(Lesson).where(Lesson.course_id == course_id)
     if not include_drafts:
         stmt = stmt.where(Lesson.video_key.is_not(None))
-    return db.scalars(stmt.order_by(Lesson.position, Lesson.id)).all()
+    return db.scalars(
+        stmt.order_by(Lesson.position, Lesson.id).offset(offset).limit(size)
+    ).all()
 
 
 def create_lesson(db: Session, course_id: str, data: LessonIn) -> Lesson:
@@ -38,7 +40,7 @@ def create_lesson(db: Session, course_id: str, data: LessonIn) -> Lesson:
         last = db.scalar(
             select(func.max(Lesson.position)).where(Lesson.course_id == course_id)
         )
-        lesson.position = (last or 0) + 1
+        lesson.position = min((last or 0) + 1, 2**31 - 1)
     db.add(lesson)
     commit(db)
     return lesson

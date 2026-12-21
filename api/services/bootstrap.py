@@ -15,9 +15,10 @@ from core.db import SessionLocal
 from core.security import password_hash
 from models.catalog import Course, Enrollment, Student, User
 from models.learning import Lesson, LessonProgress, SeedVersion
+from models.schemas import normalize_email
 from sqlalchemy import select
 
-from services.advisor import reindex_course
+from services.advisor import update_index
 
 DEMO_USERS = [
     ("admin@example.com", "admin", None, "admin-demo-password"),
@@ -98,9 +99,17 @@ def setup(db):
             return
         if not settings.admin_email or not 15 <= len(settings.admin_password) <= 128:
             raise SystemExit("Задайте ADMIN_EMAIL и ADMIN_PASSWORD (15–128 знаков)")
+        try:
+            address = normalize_email(settings.admin_email.strip())
+        except ValueError:
+            raise SystemExit("Укажите корректный ADMIN_EMAIL") from None
+        if address in {
+            email for email, *_ in DEMO_USERS
+        } or settings.admin_password in {password for *_, password in DEMO_USERS}:
+            raise SystemExit("Для production нужны отдельные данные администратора")
         db.add(
             User(
-                email=settings.admin_email.lower(),
+                email=address,
                 role="admin",
                 password_hash=password_hash.hash(settings.admin_password),
             )
@@ -191,11 +200,13 @@ def setup(db):
         for path in created_files:
             path.unlink(missing_ok=True)
         raise
-    if settings.ai_mode == "mock":
-        for course in db.scalars(select(Course)).all():
-            reindex_course(db, course)
 
 
 if __name__ == "__main__":
     with SessionLocal() as db:
         setup(db)
+        # После смены режима или размерности восстанавливаем локальный индекс.
+        # Платный пересчёт существующих записей запускается только через reindex.py.
+        if settings.ai_mode == "mock":
+            for course in db.scalars(select(Course)).all():
+                update_index(db, course)

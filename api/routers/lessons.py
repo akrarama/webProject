@@ -24,6 +24,7 @@ from services import lessons, video
 from services.errors import ServiceError
 
 from routers.auth import AdminUser, CurrentUser, OptionalUser, SessionDep
+from routers.paging import Page
 
 router = APIRouter(tags=["Уроки"])
 
@@ -40,9 +41,9 @@ def admin_view(lesson: Lesson) -> LessonAdmin:
 @router.get(
     "/courses/{course_id}/lessons", response_model=list[LessonAdmin | LessonPublic]
 )
-def list_lessons(course_id: str, db: SessionDep, user: OptionalUser):
+def list_lessons(course_id: str, db: SessionDep, user: OptionalUser, page: Page):
     admin = user is not None and user.role == "admin"
-    rows = lessons.list_lessons(db, course_id, include_drafts=admin)
+    rows = lessons.list_lessons(db, course_id, *page, include_drafts=admin)
     if admin:
         return [admin_view(row) for row in rows]
     return [LessonPublic.model_validate(row) for row in rows]
@@ -107,11 +108,14 @@ def download(lesson_id: int, request: Request, db: SessionDep, user: CurrentUser
     length = end - start + 1
     headers["Content-Length"] = str(length)
 
+    # Файл уже открыт. Не держим транзакцию БД, пока браузер читает видео.
+    media_type = "video/" + lesson.video_type
+    db.rollback()
     return StreamingResponse(
         video.chunks(stream, start, length),
         status_code=status,
         headers=headers,
-        media_type="video/" + lesson.video_type,
+        media_type=media_type,
     )
 
 

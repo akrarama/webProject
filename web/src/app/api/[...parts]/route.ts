@@ -18,16 +18,40 @@ const routes = [
 ];
 type Context = { params: Promise<{ parts: string[] }> };
 
+function problem(
+  status: number,
+  code: string,
+  title: string,
+  req: NextRequest,
+) {
+  return Response.json(
+    {
+      status,
+      type: "https://example.com/problems/" + code,
+      title,
+      detail: title,
+      instance: req.nextUrl.pathname,
+    },
+    {
+      status,
+      headers: {
+        "Content-Type": "application/problem+json",
+        "Cache-Control": "private, no-store",
+      },
+    },
+  );
+}
+
 async function forward(req: NextRequest, context: Context) {
   if (req.method !== "GET") {
     const denied = assertSameOrigin(req);
     if (denied) return denied;
   }
   if (!(await readToken()))
-    return Response.json({ detail: "Требуется вход" }, { status: 401 });
+    return problem(401, "unauthorized", "Требуется вход", req);
   const path = (await context.params).parts.join("/");
   if (!routes.some((rule) => rule.test(path)))
-    return new Response(null, { status: 404 });
+    return problem(404, "not-found", "Маршрут не найден", req);
   const headers = new Headers();
   for (const key of ["content-type", "range"]) {
     const value = req.headers.get(key);
@@ -56,9 +80,11 @@ async function forward(req: NextRequest, context: Context) {
     }
     return new Response(res.body, { status: res.status, headers: result });
   } catch {
-    return Response.json(
-      { detail: "Сервис временно недоступен" },
-      { status: 503 },
+    return problem(
+      503,
+      "service-unavailable",
+      "Сервис временно недоступен",
+      req,
     );
   }
 }

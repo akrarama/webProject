@@ -14,6 +14,8 @@ export function assertSameOrigin(request: Request): Response | null {
         type: "https://example.com/problems/forbidden",
         title: "Недопустимый источник запроса",
         status: 403,
+        detail: "Недопустимый источник запроса",
+        instance: new URL(request.url).pathname,
       },
       { status: 403, headers: { "Content-Type": "application/problem+json" } },
     );
