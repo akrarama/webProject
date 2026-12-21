@@ -280,3 +280,36 @@ progress {
 li {
   padding: 0.35rem 0;
 }
+[aria-invalid="true"] {
+  border-color: #9b241e !important;
+}
+.lessons th:first-child {
+  width: 3rem;
+}
+.lessons th:last-child {
+  width: 38%;
+}
+/* На узком экране строки таблицы уроков превращаются в карточки с подписями. */
+@media (max-width: 48rem) {
+  .lessons,
+  .lessons tbody,
+  .lessons tr,
+  .lessons td {
+    display: block;
+  }
+  .lessons thead {
+    display: none;
+  }
+  .lessons td {
+    border: 0;
+    padding: 0.25rem 0;
+  }
+  .lessons td::before {
+    content: attr(data-label) ": ";
+    font-weight: 600;
+  }
+  .lessons tr {
+    border-bottom: 1px solid #d3dedb;
+    padding: 0.8rem 0;
+  }
+}

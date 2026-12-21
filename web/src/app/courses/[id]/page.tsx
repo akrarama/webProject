@@ -12,7 +12,7 @@ function lessonStatus(
 ) {
   if (progress?.completedLessonIds.includes(lesson.id)) return "✓ Пройден";
   if (lesson.isPreview) return "Превью";
-  return canWatch ? "" : "🔒";
+  return canWatch ? "" : "🔒 По записи";
 }
 
 type Props = { params: Promise<{ id: string }> };
@@ -99,7 +99,12 @@ export default async function CoursePage({ params }: Props) {
       <h2>Уроки</h2>
       {record && progress && (
         <p>
-          <progress value={progress.percent} max="100" /> {progress.percent}%{" "}
+          <progress
+            aria-label="Прогресс курса"
+            value={progress.percent}
+            max="100"
+          />{" "}
+          {progress.percent}%{" "}
           {progress.nextLessonId && (
             <Link href={path + "/lessons/" + progress.nextLessonId}>
               {progress.completedLessons ? "Продолжить" : "Начать"}

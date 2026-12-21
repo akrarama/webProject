@@ -37,7 +37,7 @@ export const currentUser = cache(async (): Promise<User | null> => {
 export async function verifySession(path = "/account", role?: "admin") {
   const user = await currentUser();
   if (!user) redirect("/login?expired=1&next=" + encodeURIComponent(path));
-  if (role && user.role !== role) redirect("/account?denied=1");
+  if (role && user.role !== role) redirect("/forbidden");
   return user;
 }
 

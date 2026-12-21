@@ -2,6 +2,7 @@
 /** Общая форма входа и регистрации, вызывающая Server Action `authenticate` с сохранением `next`. */
 import { useActionState } from "react";
 import Link from "next/link";
+import { Field } from "@/components/Field";
 import { authenticate } from "@/app/login/actions";
 
 export function AuthForm({
@@ -13,9 +14,9 @@ export function AuthForm({
   next: string;
   expired?: boolean;
 }) {
-  const [message, action, busy] = useActionState(
+  const [state, action, busy] = useActionState(
     authenticate.bind(null, register, next),
-    "",
+    { message: "", fields: {}, email: "", name: "" },
   );
   return (
     <section className="panel narrow">
@@ -23,28 +24,49 @@ export function AuthForm({
       {expired && <p>Сессия истекла. Войдите, чтобы продолжить.</p>}
       <form action={action}>
         {register && (
-          <label>
-            Имя
-            <input name="name" autoComplete="name" minLength={2} required />
-          </label>
+          <Field label="Имя" error={state.fields.name}>
+            {(props) => (
+              <input
+                {...props}
+                name="name"
+                autoComplete="name"
+                minLength={2}
+                required
+                defaultValue={state.name}
+              />
+            )}
+          </Field>
         )}
-        <label>
-          Электронная почта
-          <input name="email" type="email" autoComplete="email" required />
-        </label>
-        <label>
-          Пароль
-          <input
-            name="password"
-            type="password"
-            autoComplete={register ? "new-password" : "current-password"}
-            minLength={register ? 15 : 1}
-            maxLength={register ? 128 : undefined}
-            required
-          />
-          {register && <small>От 15 до 128 знаков</small>}
-        </label>
-        {message && <p role="alert">{message}</p>}
+        <Field label="Электронная почта" error={state.fields.email}>
+          {(props) => (
+            <input
+              {...props}
+              name="email"
+              type="email"
+              autoComplete="email"
+              required
+              defaultValue={state.email}
+            />
+          )}
+        </Field>
+        <Field
+          label="Пароль"
+          hint={register ? "От 15 до 128 знаков" : undefined}
+          error={state.fields.password}
+        >
+          {(props) => (
+            <input
+              {...props}
+              name="password"
+              type="password"
+              autoComplete={register ? "new-password" : "current-password"}
+              minLength={register ? 15 : 1}
+              maxLength={register ? 128 : undefined}
+              required
+            />
+          )}
+        </Field>
+        {state.message && <p role="alert">{state.message}</p>}
         <button disabled={busy}>
           {busy ? "Подождите…" : register ? "Создать аккаунт" : "Войти"}
         </button>

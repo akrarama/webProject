@@ -46,4 +46,10 @@ export function duration(seconds: number) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
+export function fileSize(bytes: number) {
+  return bytes < 1024 * 1024
+    ? `${Math.ceil(bytes / 1024)} КиБ`
+    : `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} МиБ`;
+}
+
 export { safeNext } from "./safe-next";

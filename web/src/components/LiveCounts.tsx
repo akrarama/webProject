@@ -16,6 +16,15 @@ export default function LiveCounts({
     likes: course.likes,
     enrolled: course.enrolledCount,
   });
+  // Без WebSocket счётчики обновляет router.refresh(): берём новые значения сервера из props.
+  const [received, setReceived] = useState(course);
+  if (
+    received.likes !== course.likes ||
+    received.enrolledCount !== course.enrolledCount
+  ) {
+    setReceived(course);
+    setCounts({ likes: course.likes, enrolled: course.enrolledCount });
+  }
   const [online, setOnline] = useState(false);
   const router = useRouter();
   useEffect(() => {

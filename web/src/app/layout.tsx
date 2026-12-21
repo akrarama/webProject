@@ -5,6 +5,7 @@ import "./globals.css";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.FRONTEND_ORIGIN || "http://localhost:3000"),
   title: { default: "Каталог курсов", template: "%s · Каталог курсов" },
   description: "Практические видеокурсы по веб-технологиям",
 };

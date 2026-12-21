@@ -3,6 +3,8 @@ import Catalog from "@/components/Catalog";
 import { backend, currentUser, data } from "@/lib/dal";
 import { CATALOG_PAGE_SIZE, type Course } from "@/lib/catalog";
 
+export const metadata = { title: "Каталог" };
+
 export default async function Courses() {
   const res = await backend(`/courses?page_size=${CATALOG_PAGE_SIZE}`);
   if (!res.ok) throw Error("Каталог недоступен");

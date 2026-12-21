@@ -2,6 +2,8 @@
 
 import { request } from "@/lib/request";
 import { useAdminForm } from "./useAdminForm";
+import { Field } from "@/components/Field";
+import { RequestError } from "@/lib/problem";
 import type { AdminLesson } from "@/lib/catalog";
 import { TitleAndDescription } from "./TitleAndDescription";
 
@@ -22,7 +24,9 @@ export function LessonEditor({
       isPreview: form.has("preview"),
     };
     if (body.durationSeconds < 1 || body.durationSeconds > 21600) {
-      throw Error("Длительность — от 1 секунды до 6 часов");
+      throw new RequestError("Проверьте поля формы", {
+        durationSeconds: "Длительность — от 1 секунды до 6 часов",
+      });
     }
     await request(
       lesson ? "/lessons/" + lesson.id : "/courses/" + courseId + "/lessons",
@@ -31,22 +35,24 @@ export function LessonEditor({
     );
   }
 
-  const { submit, busy, error } = useAdminForm(save, !lesson);
+  const { submit, busy, error, fields } = useAdminForm(save, !lesson);
   return (
     <form onSubmit={submit}>
-      <TitleAndDescription values={lesson} />
+      <TitleAndDescription values={lesson} errors={fields} />
       <div className="controls">
-        <label>
-          Минуты
-          <input
-            name="minutes"
-            type="number"
-            min="0"
-            max="360"
-            required
-            defaultValue={Math.floor((lesson?.durationSeconds || 0) / 60)}
-          />
-        </label>
+        <Field label="Минуты" error={fields.durationSeconds}>
+          {(props) => (
+            <input
+              {...props}
+              name="minutes"
+              type="number"
+              min="0"
+              max="360"
+              required
+              defaultValue={Math.floor((lesson?.durationSeconds || 0) / 60)}
+            />
+          )}
+        </Field>
         <label>
           Секунды
           <input
@@ -58,15 +64,17 @@ export function LessonEditor({
             defaultValue={(lesson?.durationSeconds || 5) % 60}
           />
         </label>
-        <label>
-          Порядок
-          <input
-            name="position"
-            type="number"
-            min="1"
-            defaultValue={lesson?.position}
-          />
-        </label>
+        <Field label="Порядок" error={fields.position}>
+          {(props) => (
+            <input
+              {...props}
+              name="position"
+              type="number"
+              min="1"
+              defaultValue={lesson?.position}
+            />
+          )}
+        </Field>
       </div>
       <label>
         <input

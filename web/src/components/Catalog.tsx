@@ -103,7 +103,10 @@ export default function Catalog({
       {busy && <p role="status">Загрузка…</p>}
       {error && (
         <p role="alert">
-          {error} <button onClick={() => change({})}>Повторить</button>
+          {error}{" "}
+          <button onClick={() => change({ page: query.page })}>
+            Повторить
+          </button>
         </p>
       )}
       <div className="cards">

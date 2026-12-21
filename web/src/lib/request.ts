@@ -1,6 +1,8 @@
 /** Клиентский HTTP-хелпер для запросов из браузера через BFF-прокси `/api/*`.
  *  Отправляет JSON или `File` (видео), при `401` перенаправляет на `/login`,
- *  а ошибки Problem Details преобразует в читаемые сообщения `Error`. */
+ *  а ошибки Problem Details преобразует в `RequestError` с сообщениями по полям. */
+import { readProblem, RequestError } from "./problem";
+
 export function request<T = void>(
   path: string,
   method?: string,
@@ -28,17 +30,11 @@ export async function request(
     throw Error("Сессия истекла");
   }
   if (!res.ok) {
-    const error = await res.json().catch(() => ({}));
-    throw Error(
-      error.errors
-        ?.map(
-          (item: { field: string; message: string }) =>
-            item.field + " — " + item.message,
-        )
-        .join(", ") ||
-        error.detail ||
-        "Не удалось выполнить запрос",
+    const { message, fields } = await readProblem(
+      res,
+      "Не удалось выполнить запрос",
     );
+    throw new RequestError(message, fields);
   }
   return res.status === 204 ? undefined : res.json();
 }

@@ -4,6 +4,8 @@ import { AuthForm } from "@/components/AuthForm";
 import { currentUser } from "@/lib/dal";
 import { safeNext } from "@/lib/catalog";
 
+export const metadata = { title: "Регистрация" };
+
 export default async function Register({
   searchParams,
 }: {

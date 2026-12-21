@@ -6,6 +6,10 @@ export default function Player({ id }: { id: number }) {
   return (
     <>
       <video
+        // Видео с сервера может не загрузиться ещё до гидрации, тогда onError уже не сработает.
+        ref={(video) => {
+          if (video?.error) setError(true);
+        }}
         controls
         preload="metadata"
         src={"/api/lessons/" + id + "/video"}

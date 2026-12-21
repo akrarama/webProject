@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { request } from "@/lib/request";
+import { RequestError } from "@/lib/problem";
 import { Hit } from "@/lib/catalog";
 type Item = { courseId: string; title?: string; reason?: string };
 export default function Assistant() {
@@ -47,7 +48,10 @@ export default function Assistant() {
           setMessage("Все доступные курсы уже пройдены или добавлены.");
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Помощник недоступен");
+      const field = e instanceof RequestError && Object.values(e.fields)[0];
+      setError(
+        field || (e instanceof Error ? e.message : "Помощник недоступен"),
+      );
     } finally {
       setBusy(false);
     }
