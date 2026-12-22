@@ -37,7 +37,7 @@ class RateLimited(Exception):
 
 def login_user(db: Session, *, email: str, password: str) -> User:
     email = normalize_email(email)
-    if len(email) > EMAIL_MAX:
+    if len(email) > EMAIL_MAX or "\x00" in email:
         # Некорректно длинный ввод не должен совпасть с существующим адресом после обрезки.
         email = hashlib.sha256(email.encode()).hexdigest()
     # Все попытки одного адреса обслуживаются последовательно, даже разными процессами.

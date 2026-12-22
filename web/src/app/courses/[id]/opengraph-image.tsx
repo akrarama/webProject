@@ -1,4 +1,5 @@
 /** Динамическая генерация Open Graph PNG-изображения (1200x630) для предпросмотра ссылки на курс. */
+import { notFound } from "next/navigation";
 import { ImageResponse } from "next/og";
 import { apiUrl } from "@/lib/dal";
 export const alt = "Каталог видеокурсов";
@@ -13,7 +14,9 @@ export default async function Image({
     apiUrl + "/courses/" + encodeURIComponent((await params).id),
     { cache: "no-store" },
   );
-  const title = res.ok ? (await res.json()).title : "Каталог курсов";
+  if (res.status === 404) notFound();
+  if (!res.ok) throw Error("Каталог недоступен");
+  const title: string = (await res.json()).title;
   return new ImageResponse(
     <div
       style={{
@@ -25,7 +28,8 @@ export default async function Image({
         padding: 80,
         background: "#163647",
         color: "white",
-        fontSize: 64,
+        fontSize: title.length > 60 ? 44 : 64,
+        wordBreak: "break-word",
       }}
     >
       <span style={{ fontSize: 30, color: "#b9ded7" }}>Каталог курсов</span>

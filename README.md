@@ -1,6 +1,6 @@
 # Каталог видеокурсов
 
-[![Catalog CI](https://github.com/akrarama/webProject/actions/workflows/ci.yml/badge.svg?branch=final%2Fcatalog)](https://github.com/akrarama/webProject/actions/workflows/ci.yml)
+[![Catalog CI](https://github.com/akrarama/webProject/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/akrarama/webProject/actions/workflows/ci.yml)
 
 Студент выбирает курсы, смотрит уроки и отмечает пройденное. Администратор ведёт каталог и загружает видео. Счётчики обновляются по WebSocket, а помощник подбирает материалы по интересам.
 
@@ -8,10 +8,17 @@
 
 ## Запуск
 
-Нужны Git и Docker Compose v2. Ветка сдачи — `final/catalog`. Из терминала выполните три команды.
+Нужен Docker Compose v2. **Для ZIP** распакуйте проект, откройте PowerShell в папке с `docker-compose.yml` и выполните команды ниже. Они сохранят ваш `.env`, если файл уже есть.
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+docker compose up --build --wait
+```
+
+**Для клонирования из GitHub** используйте `main`. Исправления из ZIP будут в этой ветке только после слияния PR. Значок CI относится к опубликованной версии.
 
 ```sh
-git clone -b final/catalog https://github.com/akrarama/webProject.git course-catalog-team && cd course-catalog-team
+git clone -b main https://github.com/akrarama/webProject.git course-catalog-team && cd course-catalog-team
 cp .env.example .env
 docker compose up --build --wait
 ```
@@ -27,19 +34,24 @@ docker compose up --build --wait
 
 ## Проверка
 
-Из корня проекта в отдельном окружении Python выполните команды ниже. Скрипт работает с development-стеком в режиме mock. Если поменяли адреса или лимит файла, передайте те же `API_URL`, `WEB_URL`, `MAX_VIDEO_MB` скрипту. Он создаёт служебные учётные записи с уникальной почтой, удаляет свои курсы, уроки и записи. Регистрация остаётся в базе, как при обычном использовании.
+Из корня проекта в отдельном окружении Python 3.13 выполните команды ниже. Скрипт работает с development-стеком в режиме mock. Если поменяли адреса или лимит файла, передайте те же `API_URL`, `WEB_URL`, `MAX_VIDEO_MB` скрипту. Он создаёт служебные учётные записи с уникальной почтой, удаляет свои курсы, уроки и записи. Регистрация остаётся в базе, как при обычном использовании.
 
 ```sh
-python -m pip install httpx websockets
+python -m pip install httpx "websockets>=15"
 python check_all.py
 docker compose exec api python start.py alembic check
+docker compose exec api python start.py python -m unittest discover -s tests -v
 ```
 
-`docker compose down` останавливает приложение. Следующий `docker compose up -d --wait` поднимает его с прежней базой и роликами. Пересчитать индекс после смены модели можно командой `docker compose run --rm api python reindex.py`.
+`docker compose down` останавливает приложение. Следующий `docker compose up -d --wait` поднимает его с прежней базой и роликами. Пересчитать индекс после смены модели можно командой `docker compose exec api python start.py python reindex.py`.
+
+### Обновление командной версии
+
+Ветка опирается на `abe78f4` (PR #12). Прежние ревизии команды сохранены. Если база уже на `0007`, очередной запуск применит `0008`. Не переносите старую экспериментальную миграцию `0006_index_rules.py` поверх обновлённой ветки. Если вы ранее запускали отдельную сборку с такой миграцией, используйте другое имя Compose-проекта, например `docker compose -p catalog-pr12 up --build --wait` при свободных портах. Старые тома при этом останутся на месте. Для следующих команд используйте то же имя проекта.
 
 ## Публичный адрес
 
-Площадка пока не выделена. Для размещения нужны HTTPS, постоянные тома PostgreSQL и видео, переменные production и пересборка web с публичными адресами. Подробности приведены в [архитектуре](docs/ARCHITECTURE.md#развёртывание).
+Публичный адрес приложения не подтверждён. Для DEP-05 подготовлены [инструкция для сервера](docs/DEPLOYMENT.md) и [пример HTTPS-прокси](deploy/Caddyfile.example). Локальный каталог использует `localhost`. Переменная `BIND_ADDRESS` задаёт интерфейс хоста для публикации портов web и api.
 
 ## Карта кодовой базы
 
@@ -90,6 +102,10 @@ flowchart LR
 
 В [contrib/data-security](contrib/data-security) сохранены ранние варианты модулей для командного ревью. Рабочие версии находятся в `api/` и `web/src/`.
 
+## Результаты проверки
+
+Сводка по всем группам ТЗ, выполненные проверки и внешние условия сдачи приведены в [отчёте](docs/AUDIT.md). Для проверки файлов без Git выполните `python scripts/static_security_check.py`. Из ZIP нельзя проверить историю коммитов.
+
 ## Материалы для защиты
 
-[План](docs/PROPOSAL.md) · [Схема и права](docs/ARCHITECTURE.md) · [Демонстрация на 7 минут](docs/DEMO.md) · [Команда](docs/TEAM.md) · [Использование AI](docs/AI_USE.md)
+[План](docs/PROPOSAL.md) · [Proposal](docs/PROPOSAL.en.md) · [Схема и права](docs/ARCHITECTURE.md) · [Демонстрация на 7 минут](docs/DEMO.md) · [Demo in English](docs/DEMO.en.md) · [Команда](docs/TEAM.md) · [Использование AI](docs/AI_USE.md)

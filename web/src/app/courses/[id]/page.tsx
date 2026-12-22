@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import ActionButton from "@/components/ActionButton";
 import LiveCounts from "@/components/LiveCounts";
-import { apiUrl, currentUser, data } from "@/lib/dal";
+import { apiUrl, currentUser, data, allRows } from "@/lib/dal";
 import { Course, duration, Hit, Lesson, Progress } from "@/lib/catalog";
 function lessonStatus(
   lesson: Lesson,
@@ -23,7 +23,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
   if (!res.ok) return { title: "Курс" };
   const c: Course = await res.json();
-  return { title: c.title, description: c.description };
+  const description = c.description || "Видеокурс «" + c.title + "»";
+  return {
+    title: c.title,
+    description,
+    openGraph: {
+      title: c.title,
+      description,
+      type: "website",
+      url: "/courses/" + c.id,
+    },
+  };
 }
 export default async function CoursePage({ params }: Props) {
   const { id } = await params;
@@ -31,18 +41,18 @@ export default async function CoursePage({ params }: Props) {
   const [user, course, lessons, similar] = await Promise.all([
     currentUser(),
     data<Course>(path),
-    data<Lesson[]>(path + "/lessons"),
+    allRows<Lesson>(path + "/lessons"),
     data<Hit[]>(path + "/similar"),
   ]);
   const student = user?.role === "student";
   const [records, progress, favorites] = await Promise.all([
     student
-      ? data<{ id: number; courseId: string }[]>(
+      ? allRows<{ id: number; courseId: string }>(
           "/students/" + user.studentId + "/enrollments",
         )
       : [],
     student ? data<Progress>(path + "/progress") : null,
-    student ? data<Course[]>("/favorites") : [],
+    student ? allRows<Course>("/favorites") : [],
   ]);
   const record = records.find((r) => r.courseId === id);
   const saved = favorites.some((c) => c.id === id);

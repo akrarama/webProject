@@ -5,6 +5,7 @@
 ограничением глубины/алиасов и маскировкой внутренних ошибок. Используется в «Моих курсах».
 """
 
+import logging
 from datetime import datetime
 
 import strawberry
@@ -270,7 +271,21 @@ extensions = [
 if settings.env == "production" or not settings.graphql_introspection:
     extensions.append(DisableIntrospection)
 
-schema = strawberry.Schema(query=Query, mutation=Mutation, extensions=extensions)
+
+class CatalogSchema(strawberry.Schema):
+    def process_errors(self, errors, execution_context=None):
+        # Стандартный лог Strawberry может включать текст запроса и исключение БД.
+        context = getattr(execution_context, "context", None)
+        user = getattr(context, "user", None)
+        for error in errors:
+            logging.getLogger("catalog").warning(
+                "graphql rejected user=%s error=%s",
+                getattr(user, "id", "guest"),
+                type(error.original_error or error).__name__,
+            )
+
+
+schema = CatalogSchema(query=Query, mutation=Mutation, extensions=extensions)
 graphql_app = GraphQLRouter(
     schema,
     context_getter=get_context,

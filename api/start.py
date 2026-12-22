@@ -14,14 +14,21 @@ from pathlib import Path
 from urllib.parse import quote
 
 local = os.getenv("ENV") == "development" and os.getenv("GENERATE_LOCAL_SECRETS") == "1"
+if "SECRET_KEY" not in os.environ:
+    raise SystemExit("SECRET_KEY отсутствует. Проверьте .env и настройки окружения.")
 if not os.getenv("SECRET_KEY") and local:
     key_file = Path("/data/private/signing-key")
     if not key_file.exists():
         key_file.write_text(secrets.token_urlsafe(48))
         key_file.chmod(0o600)
     os.environ["SECRET_KEY"] = key_file.read_text()
+if len(os.environ["SECRET_KEY"].strip()) < 32:
+    raise SystemExit("Задайте SECRET_KEY длиной минимум 32 символа")
 if not os.getenv("DATABASE_URL"):
-    password = Path("/run/catalog/db-password").read_text().strip()
+    credential = Path("/run/catalog/db-password")
+    if not credential.is_file():
+        raise SystemExit("Задайте DATABASE_URL или подключите том credentials")
+    password = credential.read_text().rstrip("\n")
     os.environ["DATABASE_URL"] = (
         "postgresql+psycopg://catalog:" + quote(password, safe="") + "@db/catalog"
     )

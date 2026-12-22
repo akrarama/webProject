@@ -19,7 +19,8 @@ logging.basicConfig(
     stream=sys.stdout,
     format="%(asctime)s %(levelname)s %(name)s %(message)s",
 )
-logging.getLogger("httpx").setLevel(logging.WARNING)
+for name in ("httpx", "httpx2", "openai"):
+    logging.getLogger(name).setLevel(logging.WARNING)
 
 production = settings.env == "production"
 app = FastAPI(

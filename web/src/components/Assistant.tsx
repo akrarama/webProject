@@ -13,6 +13,7 @@ export default function Assistant() {
   const [items, setItems] = useState<Item[]>([]);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [fieldError, setFieldError] = useState("");
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const text = String(
@@ -20,6 +21,7 @@ export default function Assistant() {
     ).trim();
     setBusy(true);
     setError("");
+    setFieldError("");
     setMessage("");
     setItems([]);
     try {
@@ -49,9 +51,8 @@ export default function Assistant() {
       }
     } catch (e) {
       const field = e instanceof RequestError && Object.values(e.fields)[0];
-      setError(
-        field || (e instanceof Error ? e.message : "Помощник недоступен"),
-      );
+      if (field) setFieldError(field);
+      else setError(e instanceof Error ? e.message : "Помощник недоступен");
     } finally {
       setBusy(false);
     }
@@ -69,6 +70,7 @@ export default function Assistant() {
               setItems([]);
               setMessage("");
               setError("");
+              setFieldError("");
             }}
           >
             <option value="search">Поиск по смыслу</option>
@@ -84,10 +86,17 @@ export default function Assistant() {
               : "Что хотите изучить?"}
           <input
             name="query"
+            aria-invalid={!!fieldError}
+            aria-describedby={fieldError ? "query-error" : undefined}
             minLength={mode === "search" ? 2 : 3}
             maxLength={mode === "search" ? 200 : 500}
             required
           />
+          {fieldError && (
+            <small id="query-error" role="alert">
+              {fieldError}
+            </small>
+          )}
         </label>
         <button disabled={busy}>{busy ? "Идёт поиск…" : "Отправить"}</button>
       </form>

@@ -19,13 +19,36 @@ from models.learning import CourseEmbedding
 from openai import OpenAI, OpenAIError
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 
 from services.catalog import course_or_fail
 from services.errors import ServiceError
 
 log = logging.getLogger("catalog")
 PROMPT = (Path(__file__).resolve().parent.parent / "prompts/advisor.md").read_text()
-EMPTY = "В каталоге нет подходящих курсов"
+EMPTY = "There are no suitable courses in the catalog"
+
+
+# Локальный словарь терминов. Нормализация одинакова для текста курса и запроса.
+# При изменении словаря версия индекса автоматически меняется.
+TERMS = {
+    "питон": "python",
+    "пайтон": "python",
+    "реакт": "react",
+    "постгрес": "postgresql",
+    "postgres": "postgresql",
+    "постгрескл": "postgresql",
+    "докер": "docker",
+    "контейнеризация": "docker",
+    "стилизация": "css",
+    "роутинг": "маршруты",
+    "графики": "диаграммы",
+    "верстка": "вёрстка",
+}
+MOCK_MODEL = (
+    "mock-bow-"
+    + hashlib.sha256(json.dumps(TERMS, sort_keys=True).encode()).hexdigest()[:10]
+)
 
 
 class Hit(BaseModel):
@@ -60,12 +83,17 @@ class GroundedAnswer(BaseModel):
 
 
 def client():
-    return OpenAI(api_key=settings.openai_api_key, timeout=18, max_retries=0)
+    if not settings.openai_api_key.strip():
+        raise ServiceError("AI_UNAVAILABLE", "Помощник временно недоступен")
+    try:
+        return OpenAI(api_key=settings.openai_api_key, timeout=18, max_retries=0)
+    except (ImportError, ValueError, OpenAIError):
+        raise ServiceError("AI_UNAVAILABLE", "Помощник временно недоступен") from None
 
 
 def model_name():
     model = (
-        "mock-bow" if settings.ai_mode == "mock" else settings.openai_embedding_model
+        MOCK_MODEL if settings.ai_mode == "mock" else settings.openai_embedding_model
     )
     return f"{model}:{settings.embedding_dimensions}"
 
@@ -74,7 +102,8 @@ def vector(text):
     if settings.ai_mode == "mock":
         values = [0.0] * settings.embedding_dimensions
         for word in re.findall(r"\w+", text.lower()):
-            index = int.from_bytes(hashlib.sha256(word.encode()).digest()[:8])
+            term = TERMS.get(word, word)
+            index = int.from_bytes(hashlib.sha256(term.encode()).digest()[:8])
             values[index % len(values)] += 1
         return values
     start = monotonic()
@@ -88,20 +117,37 @@ def vector(text):
             "model=%s ms=%d tokens=%d",
             settings.openai_embedding_model,
             1000 * (monotonic() - start),
-            result.usage.total_tokens,
+            result.usage.total_tokens if result.usage else 0,
         )
-        return result.data[0].embedding
+        values = result.data[0].embedding if result.data else []
+        if (
+            not values
+            or len(values) != settings.embedding_dimensions
+            or not all(isinstance(x, (int, float)) and math.isfinite(x) for x in values)
+        ):
+            raise ServiceError("AI_UNAVAILABLE", "Поиск временно недоступен")
+        return values
     except OpenAIError:
         raise ServiceError("AI_UNAVAILABLE", "Поиск временно недоступен") from None
 
 
+def course_text(course):
+    return f"{course.title}\n{course.description}\n{course.level}"
+
+
 def reindex_course(db, course):
-    text = f"{course.title}\n{course.description}\n{course.level}"
+    text = course_text(course)
     digest = hashlib.sha256(text.encode()).hexdigest()
     row = db.get(CourseEmbedding, course.id)
     if row and row.content_hash == digest and row.model == model_name():
         return
     values = vector(text)
+    # Не перезаписываем индекс более свежего редактирования.
+    current = db.get(Course, course.id, with_for_update=True, populate_existing=True)
+    if current is None or course_text(current) != text:
+        db.rollback()
+        return
+    row = db.get(CourseEmbedding, course.id, populate_existing=True)
     if row is None:
         row = CourseEmbedding(course_id=course.id)
         db.add(row)
@@ -110,11 +156,12 @@ def reindex_course(db, course):
 
 
 def update_index(db, course):
+    course_id = course.id
     try:
         reindex_course(db, course)
-    except ServiceError:
+    except (ServiceError, SQLAlchemyError):
         db.rollback()
-        log.warning("index unavailable course=%s", course.id)
+        log.warning("index unavailable course=%s", course_id)
 
 
 def cosine(a, b):
@@ -163,10 +210,22 @@ def chat(task, message, catalog, schema, validate):
             result = client().responses.create(
                 model=settings.openai_model,
                 max_output_tokens=900,
-                instructions=PROMPT + "\n" + task,
-                input=json.dumps(
-                    {"query": message, "catalog": catalog}, ensure_ascii=False
-                ),
+                store=False,
+                instructions=PROMPT,
+                input=[
+                    {
+                        "role": "user",
+                        "content": json.dumps(
+                            {
+                                "task": task,
+                                "query": message,
+                                "catalog": catalog,
+                                "format": "JSON",
+                            },
+                            ensure_ascii=False,
+                        ),
+                    }
+                ],
                 text={"format": {"type": "json_object"}},
             )
             log.info(
@@ -211,7 +270,7 @@ def recommend_courses(db, student_id: int | None, interests: str) -> Advice:
             return len(set(ids)) == len(ids) and set(ids) <= allowed_ids
 
         picks = chat(
-            'Верни JSON {"recommendations":[{"courseId":"…","reason":"…"}]}, 1–5 курсов.',
+            "recommend",
             interests,
             [public(c) for c in courses],
             Picks,
@@ -224,15 +283,22 @@ def ask_catalog(db, question: str) -> Answer:
     hits = ranked(db, vector(question), 4, threshold=settings.search_min_score)
     if not hits:
         return Answer(answer=EMPTY, sources=[])
-    courses = [db.get(Course, hit.courseId) for hit in hits]
+    rows = db.scalars(
+        select(Course).where(Course.id.in_([hit.courseId for hit in hits]))
+    )
+    by_id = {row.id: row for row in rows}
+    hits = [hit for hit in hits if hit.courseId in by_id]
+    if not hits:
+        return Answer(answer=EMPTY, sources=[])
+    courses = [by_id[hit.courseId] for hit in hits]
     if settings.ai_mode == "mock":
-        return Answer(answer=courses[0].description, sources=hits)
+        return Answer(answer=courses[0].description or courses[0].title, sources=hits)
     result = chat(
-        'Ответь только по каталогу. Верни JSON {"answer":"текст без ссылок","courseIds":["id"]}.',
+        "ask",
         question,
         [public(c) for c in courses],
         GroundedAnswer,
-        lambda answer: True,
+        lambda answer: bool(answer.answer.strip()),
     )
     return Answer(
         answer=result.answer,

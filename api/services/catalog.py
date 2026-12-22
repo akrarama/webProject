@@ -2,7 +2,7 @@
 
 from core.config import settings
 from models.catalog import Course, Enrollment
-from models.learning import Favorite, Lesson
+from models.learning import CourseEmbedding, Favorite, Lesson
 from models.schemas import CourseCreate, CourseEdit, CourseOut
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
@@ -118,6 +118,14 @@ def save_course(
         db.add(course)
     else:
         course = course_or_fail(db, course_id, lock=True)
+        if any(
+            getattr(data, key) != getattr(course, key)
+            for key in ("title", "description", "level")
+        ):
+            # Даже при недоступности провайдера поиск не должен возвращать старый текст.
+            db.execute(
+                delete(CourseEmbedding).where(CourseEmbedding.course_id == course_id)
+            )
         for name, value in data.model_dump().items():
             setattr(course, name, value)
     commit(db)
@@ -143,23 +151,30 @@ def delete_course(db: Session, course_id: str) -> None:
             (settings.video_dir / key).unlink(missing_ok=True)
 
 
-def course_stats(db: Session):
+def course_stats(db: Session, offset: int, size: int):
     enrolled = func.count(Enrollment.id).label("enrolled")
     return db.execute(
         select(Course.id.label("course_id"), enrolled)
         .outerjoin(Course.enrollments)
         .group_by(Course.id)
         .order_by(enrolled.desc(), Course.id)
+        .offset(offset)
+        .limit(size)
     ).all()
 
 
-def favorites(db: Session, student_id: int) -> list[CourseOut]:
+def favorites(db: Session, student_id: int, offset: int, size: int) -> list[CourseOut]:
     stmt = (
         course_rows()
         .join(Favorite, Favorite.course_id == Course.id)
         .where(Favorite.student_id == student_id)
     )
-    return [course_summary(row) for row in db.execute(stmt.order_by(Course.title))]
+    return [
+        course_summary(row)
+        for row in db.execute(
+            stmt.order_by(Course.title, Course.id).offset(offset).limit(size)
+        )
+    ]
 
 
 def add_favorite(db: Session, student_id: int, course_id: str) -> None:

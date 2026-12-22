@@ -1,6 +1,6 @@
 /** Публичная страница каталога `/courses`: загружает первую порцию курсов и избранное студента. */
 import Catalog from "@/components/Catalog";
-import { backend, currentUser, data } from "@/lib/dal";
+import { backend, currentUser, allRows } from "@/lib/dal";
 import { CATALOG_PAGE_SIZE, type Course } from "@/lib/catalog";
 
 export const metadata = { title: "Каталог" };
@@ -10,7 +10,7 @@ export default async function Courses() {
   if (!res.ok) throw Error("Каталог недоступен");
   const user = await currentUser();
   const favorites =
-    user?.role === "student" ? await data<Course[]>("/favorites") : [];
+    user?.role === "student" ? await allRows<Course>("/favorites") : [];
   return (
     <>
       <h1>Каталог курсов</h1>

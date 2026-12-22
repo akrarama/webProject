@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env", extra="ignore", hide_input_in_errors=True
     )
-    database_url: str
+    database_url: str = Field(min_length=1, repr=False)
     secret_key: str = Field(min_length=32, repr=False)
     env: Literal["development", "production"] = "development"
     frontend_origin: str = "http://localhost:3000"
@@ -37,6 +37,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def check_origin(self):
+        if len(self.secret_key.strip()) < 32:
+            raise ValueError("SECRET_KEY должен содержать минимум 32 символа")
         self.frontend_origin = self.frontend_origin.rstrip("/")
         origin = urlsplit(self.frontend_origin)
         if (

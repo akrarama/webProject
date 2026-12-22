@@ -10,7 +10,14 @@ from typing import Annotated, Literal
 
 from core.security import PASSWORD_MAX, PASSWORD_MIN
 from email_validator import validate_email
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    field_validator,
+)
 from pydantic.alias_generators import to_camel
 
 
@@ -24,6 +31,13 @@ Email = Annotated[str, AfterValidator(normalize_email)]
 
 
 class CamelModel(BaseModel):
+    @field_validator("*", mode="before")
+    @classmethod
+    def postgres_text(cls, value, info):
+        if isinstance(value, str) and info.field_name != "password" and "\x00" in value:
+            raise ValueError("Недопустимый символ в тексте")
+        return value
+
     model_config = ConfigDict(
         alias_generator=to_camel,
         validate_by_name=True,
@@ -56,7 +70,7 @@ class StudentOut(StudentIn):
 
 class EnrollmentIn(CamelModel):
     course_id: str
-    student_id: int
+    student_id: int = Field(gt=0, le=2**63 - 1, strict=True)
 
 
 class EnrollmentOut(CamelModel):
@@ -96,7 +110,7 @@ class CourseEdit(CamelModel):
     model_config = ConfigDict(extra="forbid")
     title: str = Field(min_length=3, max_length=120)
     description: str = Field(max_length=2000)
-    credits: int = Field(gt=0)
+    credits: int = Field(gt=0, le=2**31 - 1, strict=True)
     level: Literal["beginner", "intermediate", "advanced"]
     is_elective: bool = False
 
@@ -109,8 +123,8 @@ class LessonIn(CamelModel):
     model_config = ConfigDict(extra="forbid")
     title: str = Field(min_length=3, max_length=120)
     description: str = Field(default="", max_length=2000)
-    duration_seconds: int = Field(ge=1, le=21600)
-    position: int | None = Field(default=None, ge=1)
+    duration_seconds: int = Field(ge=1, le=21600, strict=True)
+    position: int | None = Field(default=None, ge=1, le=2**31 - 1, strict=True)
     is_preview: bool = False
 
 
@@ -135,7 +149,7 @@ class LessonDetail(LessonPublic):
 
 
 class Mark(CamelModel):
-    completed: bool
+    completed: StrictBool
 
 
 class Progress(CamelModel):

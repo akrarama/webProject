@@ -5,7 +5,9 @@
 экспортирует `broadcast` для рассылки обновлений лайков, записей и курсов.
 """
 
+import asyncio
 import json
+import logging
 import secrets
 from time import monotonic
 
@@ -18,6 +20,7 @@ from sqlalchemy.orm import Session
 from routers.auth import CurrentUser
 
 router = APIRouter(tags=["События"])
+log = logging.getLogger("catalog")
 tickets = {}
 clients = {}
 
@@ -39,11 +42,18 @@ async def issue_ticket(user: CurrentUser):
 
 async def broadcast(kind, course_id, **counts):
     event = {"type": kind, "courseId": course_id, **counts}
-    for socket in list(clients):
+
+    async def send(socket):
         try:
-            await socket.send_json(event)
-        except (OSError, RuntimeError, WebSocketDisconnect):
+            await asyncio.wait_for(socket.send_json(event), timeout=1)
+        except (OSError, RuntimeError, WebSocketDisconnect, TimeoutError):
             clients.pop(socket, None)
+            try:
+                await asyncio.wait_for(socket.close(code=1011), timeout=0.25)
+            except (OSError, RuntimeError, WebSocketDisconnect, TimeoutError):
+                pass
+
+    await asyncio.gather(*(send(socket) for socket in list(clients)))
 
 
 async def notify_enrollment_created(db: Session, course_id: str) -> int:
@@ -59,14 +69,17 @@ async def notify_course_liked(course_id: str, likes: int) -> None:
 @router.websocket("/ws")
 async def events(socket: WebSocket):
     if socket.headers.get("origin") != settings.frontend_origin:
+        log.warning("websocket rejected status=403 user=guest")
         await socket.close(code=4401)
         return
     ticket = tickets.pop(socket.query_params.get("ticket"), None)
     if not ticket or ticket[1] <= monotonic():
+        log.warning("websocket rejected status=403 user=guest")
         await socket.close(code=4401)
         return
     if list(clients.values()).count(ticket[0]) >= 5:
         await socket.accept()
+        log.warning("websocket rejected status=429 user=%s", ticket[0])
         await socket.close(code=4429)
         return
     clients[socket] = ticket[0]

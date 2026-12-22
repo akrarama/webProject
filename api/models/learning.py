@@ -37,10 +37,10 @@ class Lesson(Base):
             "num_nonnulls(video_key, video_type, video_size) IN (0, 3)", name="video"
         ),
         CheckConstraint(
-    "(video_key IS NULL AND video_type IS NULL AND video_size IS NULL) "
-    "OR (video_size > 0 AND video_type IN ('mp4', 'webm'))",
-    name="format",
-),
+            "(video_key IS NULL AND video_type IS NULL AND video_size IS NULL) "
+            "OR (video_size > 0 AND video_type IN ('mp4', 'webm'))",
+            name="format",
+        ),
         Index("lessons_course_id_position_idx", "course_id", "position"),
     )
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
@@ -78,6 +78,15 @@ class Favorite(Base):
 
 class CourseEmbedding(Base):
     __tablename__ = "course_embeddings"
+    __table_args__ = (
+        CheckConstraint("length(trim(model)) > 0", name="model"),
+        CheckConstraint("content_hash ~ '^[0-9a-f]{64}$'", name="hash"),
+        CheckConstraint(
+            "array_ndims(embedding) = 1 AND cardinality(embedding) BETWEEN 8 AND 3072 "
+            "AND array_position(embedding, NULL) IS NULL",
+            name="vector",
+        ),
+    )
     course_id: Mapped[str] = mapped_column(
         ForeignKey("courses.id", ondelete="CASCADE"), primary_key=True
     )

@@ -1,6 +1,6 @@
 /** Страница администратора `/admin/courses/[id]/lessons`: управление уроками и загрузкой видео курса. */
 import Link from "next/link";
-import { verifySession, data } from "@/lib/dal";
+import { verifySession, data, allRows } from "@/lib/dal";
 import { AdminLesson, Course } from "@/lib/catalog";
 import { LessonEditor } from "@/components/admin/LessonEditor";
 import { Upload } from "@/components/admin/Upload";
@@ -18,7 +18,7 @@ export default async function Lessons({
   await verifySession("/admin/courses/" + id + "/lessons", "admin");
   const [course, lessons] = await Promise.all([
     data<Course>("/courses/" + id),
-    data<AdminLesson[]>("/courses/" + id + "/lessons"),
+    allRows<AdminLesson>("/courses/" + id + "/lessons"),
   ]);
   return (
     <>
